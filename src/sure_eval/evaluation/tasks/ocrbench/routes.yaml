@@ -1,0 +1,10 @@
+task: OCRBench
+language_sensitive: false
+routes:
+  -
+    metric: ocrbench_score
+    pipeline_id: ocrbench.any.ocrbench_score.ocrbench_score_v1
+    nodes: [scoring/ocrbench_score]
+    computation_nodes: [scoring/ocrbench_score]
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.ocrbench.pipeline.evaluate_ocrbench_files

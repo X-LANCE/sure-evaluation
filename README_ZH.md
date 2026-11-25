@@ -16,7 +16,7 @@
 ## SURE-EVALUATION 是什么
 
 SURE-EVALUATION 是一个通用的系统评估框架。它不仅集成了语音识别、
-语音生成、语音增强、翻译、分类、语言理解等任务及其对应指标的评估工具，
+语音生成、语音增强、翻译、分类、语言理解、视觉问答等任务及其对应指标的评估工具，
 同时将完整的评估过程节点化并进行版本管理。
 
 你可以针对具体任务选择个性化的评估链路和节点工具，例如不同的
@@ -30,7 +30,7 @@ normalization、转录模型、格式转换或评分脚本。每一次评估都�
 
 ## 为什么使用
 
-- **全：** 一个框架覆盖文本、音频、生成、识别、翻译、分类和结构化检测等
+- **全：** 一个框架覆盖文本、音频、视觉、生成、识别、翻译、分类和结构化检测等
   多类任务。
 - **方便：** CLI 会列出可用链路、必需输入和环境要求；使用者只需准备精确
   pipeline 所选择的环境。
@@ -202,6 +202,15 @@ node-local 虚拟环境只保留在本地，不会进入安装包或 Git。
 | FULL_DUPLEX | 从已保存的对话时间轴计算 IRD、FSED、ERT、EIT | [全双工时序评估](docs/tasks/full_duplex.md) |
 | DOA | MAE、RMSE、阈值准确率、定位 precision/recall/F1 | [DOA](docs/tasks/doa.md) |
 | LID | 语种标签准确率 | [LID](docs/tasks/lid.md) |
+| MME | `acc`, `acc_plus` | [MME](docs/tasks/mme.md) |
+| MMBench | `circular_accuracy` | [MMBench](docs/tasks/mmbench.md) |
+| MMMU | `accuracy` | [MMMU](docs/tasks/mmmu.md) |
+| MathVista | `accuracy` | [MathVista](docs/tasks/mathvista.md) |
+| OCRBench | `ocrbench_score` | [OCRBench](docs/tasks/ocrbench.md) |
+| DocVQA | `anls` | [DocVQA](docs/tasks/docvqa.md) |
+| ChartQA | `relaxed_accuracy` | [ChartQA](docs/tasks/chartqa.md) |
+| CV-Bench 2D | `accuracy` | [CV-Bench 2D](docs/tasks/cvbench_2d.md) |
+| CV-Bench 3D | `accuracy` | [CV-Bench 3D](docs/tasks/cvbench_3d.md) |
 
 每份任务指南都会说明输入 contract、已注册 metric、精确 pipeline ID、节点和
 运行示例。自动生成的 [pipeline catalog](docs/pipeline_catalog.md) 包含已声明

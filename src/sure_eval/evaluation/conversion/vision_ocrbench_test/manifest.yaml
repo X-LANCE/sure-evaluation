@@ -1,0 +1,17 @@
+id: conversion/vision_ocrbench_test
+version: v1
+# Shared visual question answering family; the scoring task is ocrbench.
+task: vqa
+metric: ocrbench_score
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: echo840/OCRBench
+config: default
+split: test
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_ocrbench_test/convert.py
+affects_metric: true
+notes:
+  - Converts all OCRBench questions to free_form samples.
+  - Keeps every source reference answer in metadata.reference_answers for OCRBench scoring.
+  - Materializes embedded images with SHA256 deduplication.

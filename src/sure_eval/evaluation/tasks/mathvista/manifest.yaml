@@ -1,0 +1,16 @@
+task: MathVista
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.mathvista.pipeline.evaluate_mathvista_files
+default_metric: accuracy
+supported_metrics: [accuracy]
+input_contracts:
+  vision_samples:
+    purpose: MathVista_testmini_accuracy
+    required_roles: [samples_jsonl, predictions_jsonl]
+    optional_roles: []
+    row_format: vision_samples_jsonl_plus_predictions_jsonl
+    alignment_key: sample_id
+    aggregation: answer_type_and_metadata_accuracy
+    main_report: true
+pipeline_nodes:
+  - scoring/mathvista_accuracy

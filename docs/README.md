@@ -4,6 +4,7 @@
 
 - [Installation](installation.md): clean source installation and base smoke test
 - [Task Guides](tasks/README.md): metrics, input contracts, exact pipelines, and examples
+- [Vision Question Answering Contract](contracts/vision_question_answering.md): shared visual benchmark inputs and outputs
 - [Environment Management](environment.md): prepare only selected optional nodes
 - [Pipeline Catalog](pipeline_catalog.md): committed route-to-node inventory
 - [Pipeline Atlas](atlas/index.html): the catalog drawn as one interactive map from task to report

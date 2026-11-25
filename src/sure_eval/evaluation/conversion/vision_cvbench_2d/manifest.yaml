@@ -1,0 +1,17 @@
+id: conversion/vision_cvbench_2d
+version: v1
+# Shared visual question answering family; the scoring task is cvbench_2d.
+task: vqa
+metric: accuracy
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: nyu-visionx/CV-Bench
+config: 2D
+split: test
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_cvbench_2d/convert.py
+affects_metric: true
+notes:
+  - Preserves the 2D Count and Relation task metadata and source breakdown.
+  - Converts source answers such as '(C)' to canonical answer letters.
+  - Materializes embedded images with SHA256 deduplication.
