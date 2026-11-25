@@ -1,0 +1,19 @@
+id: scoring/mmbench_circular
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_predictions_and_groups
+output_schema: mmbench_circular_accuracy_report
+implementation: sure_eval.evaluation.nodes.scoring.mmbench_circular.node
+metrics:
+  - circular_accuracy
+reported_fields:
+  - circular_accuracy
+  - round_accuracy
+  - category_scores
+  - incomplete_group_ids
+  - per_group
+  - per_sample
+notes:
+  - Only complete source groups enter the CircularEval denominator.
+  - Incomplete groups remain visible in diagnostics.

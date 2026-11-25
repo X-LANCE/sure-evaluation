@@ -1,0 +1,15 @@
+task: DocVQA
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.docvqa.pipeline.evaluate_docvqa_files
+default_metric: anls
+supported_metrics: [anls]
+input_contracts:
+  vision_samples:
+    purpose: DocVQA_validation_anls
+    required_roles: [samples_jsonl, predictions_jsonl]
+    optional_roles: []
+    row_format: vision_samples_jsonl_plus_predictions_jsonl
+    alignment_key: sample_id
+    aggregation: multi_reference_anls
+    main_report: true
+pipeline_nodes: [scoring/docvqa_anls]

@@ -1,0 +1,18 @@
+id: scoring/cvbench_accuracy
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: cvbench_accuracy_report
+implementation: sure_eval.evaluation.nodes.scoring.cvbench_accuracy.node
+metrics:
+  - accuracy
+reported_fields:
+  - accuracy
+  - source_macro_accuracy
+  - source_scores
+  - task_scores
+  - per_sample
+notes:
+  - 2D primary accuracy uses the macro mean of ADE20K and COCO source accuracy.
+  - 3D source macro accuracy equals the Omni3D source accuracy.

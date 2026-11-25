@@ -1,0 +1,16 @@
+id: conversion/vision_mmmu_validation
+version: v1
+# Shared visual question answering family; the scoring task is mmmu.
+task: vqa
+metric: accuracy
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: MMMU/MMMU
+configs: 30_subjects
+split: validation
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_mmmu_validation/convert.py
+affects_metric: true
+notes:
+  - Parses options with ast.literal_eval.
+  - Preserves ordered image_1 through image_7 slots and image placeholders.

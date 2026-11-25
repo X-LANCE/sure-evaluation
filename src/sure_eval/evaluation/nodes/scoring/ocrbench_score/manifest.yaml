@@ -1,0 +1,17 @@
+id: scoring/ocrbench_score
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: ocrbench_score_report
+implementation: sure_eval.evaluation.nodes.scoring.ocrbench_score.node
+metrics:
+  - ocrbench_score
+reported_fields:
+  - score
+  - score_100
+  - dataset_scores
+  - question_type_scores
+  - per_sample
+notes:
+  - A sample is correct when a normalized reference answer occurs in the model output.

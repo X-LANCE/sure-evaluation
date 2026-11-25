@@ -1,0 +1,20 @@
+id: scoring/chartqa_relaxed
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: chartqa_relaxed_accuracy_report
+implementation: sure_eval.evaluation.nodes.scoring.chartqa_relaxed.node
+metrics:
+  - relaxed_accuracy
+reported_fields:
+  - accuracy
+  - accuracy_100
+  - numeric_accuracy
+  - text_accuracy
+  - source_type_scores
+  - answer_kind_scores
+  - invalid_predictions
+  - per_sample
+notes:
+  - Numeric answers use a five percent relative tolerance; text answers use normalized exact matching.

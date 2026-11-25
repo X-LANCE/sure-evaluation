@@ -1,0 +1,12 @@
+task: MMBench
+language_sensitive: false
+routes:
+  -
+    metric: circular_accuracy
+    pipeline_id: mmbench.any.circular_accuracy.mmbench_circular_v1
+    nodes:
+      - scoring/mmbench_circular
+    computation_nodes:
+      - scoring/mmbench_circular
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.mmbench.pipeline.evaluate_mmbench_files

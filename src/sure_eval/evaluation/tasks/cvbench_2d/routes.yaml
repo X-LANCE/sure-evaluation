@@ -1,0 +1,10 @@
+task: CV-Bench-2D
+language_sensitive: false
+routes:
+  -
+    metric: accuracy
+    pipeline_id: cvbench_2d.any.accuracy.cvbench_accuracy_v1
+    nodes: [scoring/cvbench_accuracy]
+    computation_nodes: [scoring/cvbench_accuracy]
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.cvbench_2d.pipeline.evaluate_cvbench_2d_files

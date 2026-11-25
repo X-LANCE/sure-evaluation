@@ -1,0 +1,19 @@
+id: scoring/mme_accuracy
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: mme_accuracy_report
+implementation: sure_eval.evaluation.nodes.scoring.mme_accuracy.node
+metrics:
+  - acc
+  - acc_plus
+reported_fields:
+  - acc
+  - acc_plus
+  - category_scores
+  - per_sample
+  - per_group
+notes:
+  - ACC is single-question accuracy.
+  - ACC+ requires both questions in every MME pair to be correct.

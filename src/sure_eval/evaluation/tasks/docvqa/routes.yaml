@@ -1,0 +1,10 @@
+task: DocVQA
+language_sensitive: false
+routes:
+  -
+    metric: anls
+    pipeline_id: docvqa.any.anls.docvqa_anls_v1
+    nodes: [scoring/docvqa_anls]
+    computation_nodes: [scoring/docvqa_anls]
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.docvqa.pipeline.evaluate_docvqa_files

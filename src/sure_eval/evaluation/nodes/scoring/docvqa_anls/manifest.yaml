@@ -1,0 +1,17 @@
+id: scoring/docvqa_anls
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: docvqa_anls_report
+implementation: sure_eval.evaluation.nodes.scoring.docvqa_anls.node
+metrics:
+  - anls
+reported_fields:
+  - anls
+  - exact_accuracy
+  - threshold
+  - question_type_scores
+  - per_sample
+notes:
+  - Uses the maximum normalized Levenshtein score across reference answers and applies a 0.5 ANLS threshold.

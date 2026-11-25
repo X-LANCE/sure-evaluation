@@ -1,0 +1,18 @@
+id: conversion/vision_mmbench_en_dev
+version: v2
+# Shared visual question answering family; the scoring task is mmbench.
+task: vqa
+metric: circular_accuracy
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: lmms-lab-encoder/MMBench
+config: en
+split: dev
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_mmbench_en_dev/convert.py
+affects_metric: true
+notes:
+  - Uses the existing Hugging Face CircularEval-expanded rows.
+  - Groups rows by index modulo 1000000 and preserves the encoded round.
+  - Treats the 50 validated three-round meta-option groups as complete.
+  - Keeps the two ordinary four-option source anomalies incomplete.
