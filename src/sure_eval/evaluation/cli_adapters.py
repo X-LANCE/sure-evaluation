@@ -29,6 +29,7 @@ ROLE_TO_CLI_ARG = {
     "keyword": "keyword",
     "samples_jsonl": "samples_jsonl",
     "sessions": "sessions_file",
+    "timing_jsonl": "timing_jsonl",
 }
 
 TASK_ALIASES = {
@@ -419,6 +420,7 @@ def run_pipeline_spec(
     match_tolerance_sec: float | None = None,
     samples_jsonl: str | None = None,
     sessions_file: str | None = None,
+    timing_jsonl: str | None = None,
     device: str = "cuda",
     cache_dir: str | None = None,
 ) -> dict[str, Any]:
@@ -457,6 +459,7 @@ def run_pipeline_spec(
         "keyword": keyword,
         "samples_jsonl": samples_jsonl,
         "sessions_file": sessions_file,
+        "timing_jsonl": timing_jsonl,
     }
     if task != "doa":
         for key in (
