@@ -41,10 +41,10 @@ def describe_pipeline(
 
 
 def run(
-    *,
-    output_dir: str,
     ref_file: str | None = None,
     hyp_file: str | None = None,
+    *,
+    output_dir: str,
     timing_jsonl: str | None = None,
     language: str | None = None,
     metric: str | None = None,
