@@ -1,0 +1,18 @@
+id: conversion/vision_mathvista_testmini
+version: v1
+# Shared visual question answering family; the scoring task is mathvista.
+task: vqa
+metric: accuracy
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: AI4Math/MathVista
+config: default
+split: testmini
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_mathvista_testmini/convert.py
+affects_metric: true
+notes:
+  - Preserves multi-choice answers as source answer text and records matching choice indices.
+  - Maps integer and float answers to numeric samples while retaining unit and precision.
+  - Retains list answers as free-form samples and preserves the original query as prompt.
+  - Materializes decoded images with SHA256 deduplication.

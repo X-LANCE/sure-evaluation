@@ -1,0 +1,19 @@
+task: MME
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.mme.pipeline.evaluate_mme_files
+default_metric: acc
+supported_metrics: [acc, acc_plus]
+input_contracts:
+  vision_samples:
+    purpose: MME_visual_yes_no_accuracy
+    required_roles: [samples_jsonl, predictions_jsonl]
+    optional_roles: []
+    row_format: vision_samples_jsonl_plus_predictions_jsonl
+    alignment_key: sample_id
+    aggregation: single_question_and_pair_accuracy
+    main_report: true
+pipeline_nodes:
+  - scoring/mme_accuracy
+notes:
+  - acc reports MME single-question ACC.
+  - acc_plus reports paired ACC+ and retains both metrics in the report.

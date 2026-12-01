@@ -1,0 +1,16 @@
+id: scoring/mathvista_accuracy
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: mathvista_accuracy_report
+implementation: sure_eval.evaluation.nodes.scoring.mathvista_accuracy.node
+metrics:
+  - accuracy
+reported_fields:
+  - accuracy
+  - breakdowns
+  - per_sample
+notes:
+  - Integer answers use integer normalization.
+  - Float answers use the source precision metadata as half-unit tolerance.

@@ -1,0 +1,16 @@
+task: MMMU
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.mmmu.pipeline.evaluate_mmmu_files
+default_metric: accuracy
+supported_metrics: [accuracy]
+input_contracts:
+  vision_samples:
+    purpose: MMMU_visual_knowledge_accuracy
+    required_roles: [samples_jsonl, predictions_jsonl]
+    optional_roles: []
+    row_format: vision_samples_jsonl_plus_predictions_jsonl
+    alignment_key: sample_id
+    aggregation: subject_and_question_type_accuracy
+    main_report: true
+pipeline_nodes:
+  - scoring/mmmu_accuracy

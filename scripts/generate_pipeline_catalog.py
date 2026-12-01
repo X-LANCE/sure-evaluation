@@ -35,6 +35,15 @@ DISCOVERY_TASKS = (
     "lid",
     "sv",
     "rir",
+    "mme",
+    "mmbench",
+    "mmmu",
+    "mathvista",
+    "ocrbench",
+    "docvqa",
+    "chartqa",
+    "cvbench_2d",
+    "cvbench_3d",
 )
 
 # Multi pipelines are curated presets. Atomic pipelines are always discovered

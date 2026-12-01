@@ -58,6 +58,26 @@ def test_pipeline_catalog_contains_language_specific_komos_route() -> None:
     } == {"tts.ko.komos.komos_v1"}
 
 
+def test_pipeline_catalog_contains_all_visual_task_routes() -> None:
+    from sure_eval.evaluation.cli_adapters import list_metric_routes
+
+    tasks = {
+        "mme", "mmbench", "mmmu", "mathvista", "ocrbench", "docvqa", "chartqa",
+        "cvbench_2d", "cvbench_3d",
+    }
+    catalog_ids = {
+        row["pipeline_id"] for row in _catalog_rows() if row["task_alias"] in tasks
+    }
+    route_ids = {
+        route["pipeline_id"]
+        for task in tasks
+        for route in list_metric_routes(task)["routes"]
+    }
+
+    assert len(route_ids) == 10
+    assert catalog_ids == route_ids
+
+
 def test_pipeline_catalog_has_new_kws_and_sa_asr_identities() -> None:
     rows = _catalog_rows()
     kws_macro_rows = [

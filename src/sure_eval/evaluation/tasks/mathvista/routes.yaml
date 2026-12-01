@@ -1,0 +1,10 @@
+task: MathVista
+language_sensitive: false
+routes:
+  -
+    metric: accuracy
+    pipeline_id: mathvista.any.accuracy.mathvista_accuracy_v1
+    nodes: [scoring/mathvista_accuracy]
+    computation_nodes: [scoring/mathvista_accuracy]
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.mathvista.pipeline.evaluate_mathvista_files

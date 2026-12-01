@@ -1,0 +1,16 @@
+task: CV-Bench-2D
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.cvbench_2d.pipeline.evaluate_cvbench_2d_files
+default_metric: accuracy
+supported_metrics: [accuracy]
+input_contracts:
+  vision_samples:
+    purpose: CV-Bench_2D_accuracy
+    required_roles: [samples_jsonl, predictions_jsonl]
+    optional_roles: []
+    row_format: vision_samples_jsonl_plus_predictions_jsonl
+    alignment_key: sample_id
+    aggregation: source_macro_and_task_accuracy
+    main_report: true
+pipeline_nodes:
+  - scoring/cvbench_accuracy

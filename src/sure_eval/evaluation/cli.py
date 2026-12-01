@@ -198,7 +198,13 @@ def run_metric_pipeline(
         None, "--match-tolerance-sec", help="KWS event matching tolerance in seconds (default 1.0)"
     ),
     samples_jsonl: Optional[str] = typer.Option(
-        None, "--samples-jsonl", help="TTS/TTA/VC/SE/TSE/RIR samples JSONL file"
+        None, "--samples-jsonl", help="Audio or visual benchmark samples JSONL file"
+    ),
+    predictions_jsonl: Optional[str] = typer.Option(
+        None, "--predictions-jsonl", help="Visual model predictions JSONL file"
+    ),
+    groups_jsonl: Optional[str] = typer.Option(
+        None, "--groups-jsonl", help="Grouped visual benchmark manifest JSONL file"
     ),
     device: str = typer.Option(
         "cuda", "--device", help="Device passed to audio model runtime builders"
@@ -245,6 +251,8 @@ def run_metric_pipeline(
             include_roc=include_roc,
             match_tolerance_sec=match_tolerance_sec,
             samples_jsonl=samples_jsonl,
+            predictions_jsonl=predictions_jsonl,
+            groups_jsonl=groups_jsonl,
             device=device,
             cache_dir=cache_dir,
         )

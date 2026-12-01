@@ -28,7 +28,7 @@
 
 SURE-EVALUATION is a general system evaluation framework. It integrates
 evaluation tools for tasks such as speech recognition, speech generation,
-speech enhancement, translation, classification, and language understanding,
+speech enhancement, translation, classification, language understanding, and visual question answering,
 while turning the complete evaluation process into versioned nodes.
 
 You can choose a task-specific pipeline and its tools, such as different
@@ -43,7 +43,7 @@ forcing every user to install every model and tool.
 
 ## Why Use It
 
-- **Broad coverage:** one framework covers text, audio, generation,
+- **Broad coverage:** one framework covers text, audio, vision, generation,
   recognition, translation, classification, and structured detection tasks.
 - **Convenient:** ask the CLI for the available pipelines and required inputs,
   then prepare only the environment selected by the exact pipeline.
@@ -224,6 +224,15 @@ packages and Git.
 | FULL_DUPLEX | IRD, FSED, ERT, EIT from saved conversation timelines | [Full-duplex timing](docs/tasks/full_duplex.md) |
 | DOA | MAE, RMSE, threshold accuracy, localization precision/recall/F1 | [DOA](docs/tasks/doa.md) |
 | LID | Spoken-language label accuracy | [LID](docs/tasks/lid.md) |
+| MME | `acc`, `acc_plus` | [MME](docs/tasks/mme.md) |
+| MMBench | `circular_accuracy` | [MMBench](docs/tasks/mmbench.md) |
+| MMMU | `accuracy` | [MMMU](docs/tasks/mmmu.md) |
+| MathVista | `accuracy` | [MathVista](docs/tasks/mathvista.md) |
+| OCRBench | `ocrbench_score` | [OCRBench](docs/tasks/ocrbench.md) |
+| DocVQA | `anls` | [DocVQA](docs/tasks/docvqa.md) |
+| ChartQA | `relaxed_accuracy` | [ChartQA](docs/tasks/chartqa.md) |
+| CV-Bench 2D | `accuracy` | [CV-Bench 2D](docs/tasks/cvbench_2d.md) |
+| CV-Bench 3D | `accuracy` | [CV-Bench 3D](docs/tasks/cvbench_3d.md) |
 
 Each task guide defines its input contract, registered metrics, exact pipeline
 IDs, nodes, and run examples. The generated

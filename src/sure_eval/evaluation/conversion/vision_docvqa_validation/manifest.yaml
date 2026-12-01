@@ -1,0 +1,18 @@
+id: conversion/vision_docvqa_validation
+version: v1
+# Shared visual question answering family; the scoring task is docvqa.
+task: vqa
+metric: anls
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: lmms-lab/DocVQA
+config: DocVQA
+split: validation
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_docvqa_validation/convert.py
+affects_metric: true
+notes:
+  - Converts DocVQA validation rows to free_form samples.
+  - Keeps all reference answers in metadata.reference_answers for ANLS.
+  - Preserves document IDs, page numbers, and question types.
+  - Materializes embedded images with SHA256 deduplication.

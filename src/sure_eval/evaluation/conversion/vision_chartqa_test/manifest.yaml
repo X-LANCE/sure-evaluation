@@ -1,0 +1,18 @@
+id: conversion/vision_chartqa_test
+version: v1
+# Shared visual question answering family; the scoring task is chartqa.
+task: vqa
+metric: relaxed_accuracy
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: lmms-lab/ChartQA
+config: default
+split: test
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_chartqa_test/convert.py
+affects_metric: true
+notes:
+  - Preserves human_test and augmented_test source types.
+  - Maps strict numeric answers to numeric samples and keeps text answers free_form.
+  - Retains numeric_value metadata for relaxed numeric matching.
+  - Materializes embedded images with SHA256 deduplication.
