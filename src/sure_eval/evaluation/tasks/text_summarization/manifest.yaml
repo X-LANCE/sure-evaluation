@@ -1,0 +1,11 @@
+task: TEXT_SUMMARIZATION
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.text_summarization.pipeline.evaluate
+default_metric: rouge_l
+input_contracts:
+  scoring/text_summarization:
+    required_roles: [hyp, ref]
+    row_format: jsonl
+    alignment_key: instance_id
+    aggregation: mean
+    main_report: true

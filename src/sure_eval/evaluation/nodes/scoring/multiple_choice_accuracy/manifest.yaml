@@ -1,0 +1,11 @@
+id: scoring/multiple_choice_accuracy
+version: v1
+stage: scoring
+language_sensitive: false
+implementation: sure_eval.evaluation.nodes.scoring.multiple_choice_accuracy.node
+metrics: [multiple_choice_accuracy]
+input_contract:
+  required_roles: [hyp, ref]
+  row_format: jsonl
+  alignment_key: instance_id
+  aggregation: mean

@@ -31,3 +31,10 @@ multi-metric bundles, see [Pipeline Catalog](../pipeline_catalog.md).
 - [DOA — Direction of Arrival](./doa.md)
 - [LID — Spoken Language Identification](./lid.md)
 - [SLU — Spoken Language Understanding](./slu.md)
+
+## Text benchmarks
+
+- [Text generation](text_generation.md)
+- [Text classification](text_classification.md)
+- [Short-answer QA](text_qa.md)
+- [Text summarization](text_summarization.md)

@@ -1,0 +1,11 @@
+task: TEXT_CLASSIFICATION
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.text_classification.pipeline.evaluate
+default_metric: accuracy
+input_contracts:
+  scoring/text_classification:
+    required_roles: [hyp, ref]
+    row_format: jsonl
+    alignment_key: instance_id
+    aggregation: accuracy
+    main_report: true

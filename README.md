@@ -223,6 +223,10 @@ packages and Git.
 | VAD | F1, false alarm, miss, NIST DCF, ROC AUC | [VAD](docs/tasks/vad.md) |
 | FULL_DUPLEX | IRD, FSED, ERT, EIT from saved conversation timelines | [Full-duplex timing](docs/tasks/full_duplex.md) |
 | DOA | MAE, RMSE, threshold accuracy, localization precision/recall/F1 | [DOA](docs/tasks/doa.md) |
+| Text generation | numeric_exact_match, multiple_choice_accuracy, ifeval_strict, paragraph_retrieval | [Text generation](docs/tasks/text_generation.md) |
+| Text classification | accuracy | [Text classification](docs/tasks/text_classification.md) |
+| Short-answer QA | exact_match | [Short-answer QA](docs/tasks/text_qa.md) |
+| Text summarization | rouge_l | [Text summarization](docs/tasks/text_summarization.md) |
 | LID | Spoken-language label accuracy | [LID](docs/tasks/lid.md) |
 
 Each task guide defines its input contract, registered metrics, exact pipeline
