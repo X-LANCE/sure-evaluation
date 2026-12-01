@@ -201,6 +201,10 @@ node-local 虚拟环境只保留在本地，不会进入安装包或 Git。
 | VAD | F1、false alarm、miss、NIST DCF、ROC AUC | [VAD](docs/tasks/vad.md) |
 | FULL_DUPLEX | 从已保存的对话时间轴计算 IRD、FSED、ERT、EIT | [全双工时序评估](docs/tasks/full_duplex.md) |
 | DOA | MAE、RMSE、阈值准确率、定位 precision/recall/F1 | [DOA](docs/tasks/doa.md) |
+| 文本生成 | numeric_exact_match, multiple_choice_accuracy, ifeval_strict, paragraph_retrieval | [文本生成](docs/tasks/text_generation.md) |
+| 文本分类 | accuracy | [文本分类](docs/tasks/text_classification.md) |
+| 短答案问答 | exact_match | [短答案问答](docs/tasks/text_qa.md) |
+| 文本摘要 | rouge_l | [文本摘要](docs/tasks/text_summarization.md) |
 | LID | 语种标签准确率 | [LID](docs/tasks/lid.md) |
 
 每份任务指南都会说明输入 contract、已注册 metric、精确 pipeline ID、节点和

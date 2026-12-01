@@ -588,6 +588,8 @@ def _describe_kwargs(
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs
+    if task in {"text_generation", "text_classification", "text_qa", "text_summarization"}:
+        return {"metric": metric, "pipeline_id": pipeline_id}
     if task == "s2tt":
         kwargs = {"language": language or "zh", "metric": metric or "bleu"}
         if pipeline_id:

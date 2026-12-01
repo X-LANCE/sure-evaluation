@@ -1,0 +1,44 @@
+"""Route discovery, exact identity, reference alignment and per-item scores."""
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from sure_eval.cli import app
+
+
+@pytest.mark.parametrize(("task", "metric", "ref", "answer", "expected"), [
+    ("text_generation", "numeric_exact_match", {"answer": "1200"}, "#### 1,200", 1),
+    ("text_generation", "multiple_choice_accuracy", {"answer": "B", "choices": "ABCD"}, "A", 0),
+    ("text_generation", "paragraph_retrieval", {"answers": ["Paragraph 2"]}, "2 or 5", 0.5),
+    ("text_generation", "ifeval_strict", {"key": 1, "prompt": "Avoid commas.",
+     "instruction_id_list": ["punctuation:no_comma"], "kwargs": [{}]}, "hello", 1),
+    ("text_classification", "accuracy", {"label": "News"}, "label: NEWS", 1),
+    ("text_qa", "exact_match", {"answers": ["pig", "🐖"]}, "PIG!", 1),
+    ("text_summarization", "rouge_l", {"summary": "one two"}, "one three", 0.5),
+])
+def test_text_route_cli(tmp_path, task, metric, ref, answer, expected):
+    cli = CliRunner()
+
+    def invoke(args):
+        result = cli.invoke(app, args)
+        assert result.exit_code == 0, (result.output, result.exception)
+        return result.output
+
+    inventory = json.loads(invoke(["metric", "routes", task, "--metric", metric, "--json"]))
+    route, = inventory["routes"]
+    pipeline = tmp_path / "pipeline.json"
+    invoke(["metric", "describe", task, "--pipeline-id", route["pipeline_id"],
+            "--output", str(pipeline)])
+    if metric == "ifeval_strict":
+        pytest.importorskip("instruction_following_eval.evaluation_lib")
+    refs, hyps = tmp_path / "ref.jsonl", tmp_path / "hyp.jsonl"
+    refs.write_text(json.dumps({"instance_id": "sample", **ref}) + "\n", encoding="utf-8")
+    hyps.write_text(json.dumps({"instance_id": "sample", "status": "ok",
+                                "prediction": {"text": answer}}) + "\n", encoding="utf-8")
+    invoke(["metric", "run", "--pipeline", str(pipeline), "--ref-file", str(refs),
+            "--hyp-file", str(hyps), "--output-dir", str(tmp_path), "--json"])
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert report["pipeline_id"] == route["pipeline_id"]
+    assert report["score"] == expected
+    assert report["details"]["items"][0]["instance_id"] == "sample"

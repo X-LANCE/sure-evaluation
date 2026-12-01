@@ -1,0 +1,11 @@
+task: TEXT_QA
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.text_qa.pipeline.evaluate
+default_metric: exact_match
+input_contracts:
+  scoring/text_qa:
+    required_roles: [hyp, ref]
+    row_format: jsonl
+    alignment_key: instance_id
+    aggregation: accuracy
+    main_report: true
