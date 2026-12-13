@@ -84,6 +84,7 @@ def evaluate_sd_ear1_files(
     hyp_file: str,
     *,
     sessions_file: str,
+    ear1_version: str = "v1",
     metric: str = "der",
     conversion_output_dir: str | None = None,
 ) -> EvaluationReport:
@@ -93,7 +94,7 @@ def evaluate_sd_ear1_files(
         raise ValueError(f"Unsupported SD metric: {metric}")
     input_files = EvaluationFiles(roles={"ref": ref_file, "hyp": hyp_file, "sessions": sessions_file})
     _SD_EAR1_CONTRACT.validate(input_files)
-    components = (conversion_component(EAR1_CONVERSION_ID), node_component("scoring/ear1_scorer"))
+    components = (conversion_component(EAR1_CONVERSION_ID), node_component("scoring/ear1_scorer", version=ear1_version))
     pipeline_id = build_atomic_pipeline_id("sd", "any", "der", components)
     with tempfile.TemporaryDirectory(prefix="sure_sd_ear1_") as temp_dir:
         conversion = convert_ear1_diarization(
@@ -107,6 +108,7 @@ def evaluate_sd_ear1_files(
             ref_file=conversion.ref_file,
             hyp_file=conversion.hyp_file,
             sessions_file=conversion.sessions_file,
+            ear1_version=ear1_version,
         )
     return EvaluationReport(
         task="SD",

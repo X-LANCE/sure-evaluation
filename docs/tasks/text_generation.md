@@ -25,8 +25,11 @@ and keyword arguments. Its main score is prompt-level strict accuracy.
 The details include prompt-level loose accuracy and instruction-level strict
 and loose accuracy. Install the pinned Google evaluation module and its
 dependencies, or use the verified data cache from the text benchmark.
-For all four routes the reasoning protocol scores the text following the
-closing `</think>` marker. A missing marker gives an empty answer.
+For all four existing routes the SURE `reasoning_v1` protocol scores the text
+following the last closing `</think>` marker. A missing marker gives an empty
+answer. This adapter policy is separate from a benchmark's official response
+preprocessing. The dedicated LongBench-compatible QA, classification and
+summarization profiles require raw responses and do not use this adapter.
 
 ## Exact routes
 
@@ -36,6 +39,13 @@ closing `</think>` marker. A missing marker gives an empty answer.
 - `text_generation.any.paragraph_retrieval.paragraph_retrieval_v1` scores LongBench passage_retrieval_en using `paragraph_retrieval`. One or more `answers` of the form `Paragraph N`. Extract digit sequences from the response. For each gold paragraph, divide the number of matches by the total number of extracted numbers and take the maximum.
 
 [Shared input contract and CLI example](../contracts/text_predictions.md)
+
+The numeric and multiple-choice routes above retain their documented SURE
+answer-extraction rules. Running data from a named dataset through a local
+protocol does not by itself establish parity with that dataset's leaderboard.
+The separate LongBench profiles are listed in the [QA](text_qa.md),
+[classification](text_classification.md), and [summarization](text_summarization.md)
+guides. Existing numeric, choice, IFEval and retrieval pipeline IDs are unchanged.
 
 ## IFEval runtime
 

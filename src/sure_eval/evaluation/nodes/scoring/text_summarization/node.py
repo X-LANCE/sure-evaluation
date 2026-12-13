@@ -18,7 +18,11 @@ def _lcs_length(left: list[str], right: list[str]) -> int:
 
 
 def score(ref: dict, text: str) -> dict:
-    reference = str(ref.get("summary", ""))
+    reference = ref.get("summary")
+    if not isinstance(reference, str) or not reference.strip():
+        raise ValueError("Summarization references require a nonempty summary string")
+    if not isinstance(text, str):
+        raise ValueError("Summarization predictions must be strings")
     hypothesis_tokens = _tokens(text)
     reference_tokens = _tokens(reference)
     lcs = _lcs_length(hypothesis_tokens, reference_tokens)

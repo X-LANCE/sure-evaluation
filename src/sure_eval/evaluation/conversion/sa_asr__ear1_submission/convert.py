@@ -1,8 +1,7 @@
 """EAR-1 ESR-ON conversion: submission ZIP and reference STMs to scored SegLST rows.
 
-Validates the ZIP against ``sessions.json`` and drops every row that overlaps an
-organizer ``exclude`` interval or a reference row containing ``*``. Text is
-left unnormalized; ``normalization/ear1_norm`` runs next.
+V2 preserves STM file order and accepts untimed rows. V1 applies organizer
+exclusions and sorts by time. Text normalization follows conversion.
 """
 
 from __future__ import annotations
@@ -33,18 +32,20 @@ class Ear1Conversion:
 
 
 def convert_ear1_transcription(
-    *, ref_file: str, hyp_file: str, sessions_file: str, output_dir: str | Path
+    *, ref_file: str, hyp_file: str, sessions_file: str, output_dir: str | Path, row_order: bool = False
 ) -> Ear1Conversion:
     """Convert an ESR-ON submission ZIP (``hyp_file``) and reference STM directory (``ref_file``)."""
 
     track, sessions = load_sessions(sessions_file)
-    ref, hyp = load_transcription_pair(hyp_file, ref_file, sessions)
-    ref_rows, hyp_rows, dropped = {}, {}, 0
-    for sid, meta in sessions.items():
-        exclusions = exclusion_spans(ref[sid], meta)
-        ref_rows[sid] = kept_rows(ref[sid], exclusions)
-        hyp_rows[sid] = kept_rows(hyp[sid], exclusions)
-        dropped += len(ref[sid]) + len(hyp[sid]) - len(ref_rows[sid]) - len(hyp_rows[sid])
+    ref_rows, hyp_rows = load_transcription_pair(hyp_file, ref_file, sessions, allow_untimed_stm=row_order)
+    dropped = 0
+    if not row_order:
+        for sid, meta in sessions.items():
+            ref, hyp = ref_rows[sid], hyp_rows[sid]
+            exclusions = exclusion_spans(ref, meta)
+            ref_rows[sid] = kept_rows(ref, exclusions)
+            hyp_rows[sid] = kept_rows(hyp, exclusions)
+            dropped += len(ref) + len(hyp) - len(ref_rows[sid]) - len(hyp_rows[sid])
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)

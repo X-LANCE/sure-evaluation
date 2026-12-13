@@ -29,6 +29,7 @@ def describe_pipeline(*, metric: str = "der", pipeline_id: str | None = None):
         metric=normalized_metric,
         language="n/a",
         node_ids=tuple(route["nodes"]),
+        node_version=(route.get("params") or {}).get("ear1_version"),
         contracts=(contract_from_manifest(manifest, route["input_contract"]),),
         task_config_path=manifest_path,
         route_config_path=routes_path,

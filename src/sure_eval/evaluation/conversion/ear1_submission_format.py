@@ -60,7 +60,7 @@ def load_sessions(path):
     return config.get('track'), sessions
 
 
-def parse(text, kind, sessions, label, session=None):
+def parse(text, kind, sessions, label, session=None, *, allow_untimed_stm=False):
     recordings = defaultdict(list)
     for i, line in enumerate(text.splitlines(), 1):
         if not line.strip():
@@ -81,7 +81,8 @@ def parse(text, kind, sessions, label, session=None):
         require(sid in sessions and (session is None or sid == session), f'{loc}: unknown or mismatched session')
         require(channel == '1' and speaker != '<NA>', f'{loc}: invalid channel or speaker')
         duration = sessions[sid]['duration_s']
-        require(0 <= start < duration and start < end <= duration + 1e-9, f'{loc}: timestamp outside recording')
+        untimed = allow_untimed_stm and kind == 'stm' and start == end == 0
+        require(untimed or 0 <= start < duration and start < end <= duration + 1e-9, f'{loc}: timestamp outside recording')
         recordings[sid].append({'speaker': speaker, 'start': start, 'end': min(end, duration), 'text': transcript})
     return recordings
 
@@ -127,7 +128,7 @@ def _resolve_reference_rttm(reference):
     return reference
 
 
-def load_transcription_pair(submission, reference_dir, sessions):
+def load_transcription_pair(submission, reference_dir, sessions, *, allow_untimed_stm=False):
     """ESR-ON: submission ZIP and reference directory with one STM per session."""
     expected = {sid + '.stm' for sid in sessions}
     files = read_zip(submission, expected, expected)
@@ -135,8 +136,9 @@ def load_transcription_pair(submission, reference_dir, sessions):
     ref, hyp = {}, {}
     for sid in sessions:
         name = sid + '.stm'
-        ref[sid] = parse((reference_dir / name).read_text(encoding='utf-8-sig'), 'stm', sessions, name, sid).get(sid, [])
-        hyp[sid] = parse(files[name], 'stm', sessions, name, sid).get(sid, [])
+        ref_text = (reference_dir / name).read_text(encoding='utf-8-sig')
+        ref[sid] = parse(ref_text, 'stm', sessions, name, sid, allow_untimed_stm=allow_untimed_stm).get(sid, [])
+        hyp[sid] = parse(files[name], 'stm', sessions, name, sid, allow_untimed_stm=allow_untimed_stm).get(sid, [])
     return ref, hyp
 
 

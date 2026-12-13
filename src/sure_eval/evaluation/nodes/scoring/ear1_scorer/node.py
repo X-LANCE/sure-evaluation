@@ -14,6 +14,7 @@ from .metrics import cpcer, der
 NODE_ID = "scoring/ear1_scorer"
 NODE_VERSION = "v1"
 SCORER_VERSION = "openbench-integration-0.1"
+SCORER_VERSIONS = {"v1": SCORER_VERSION, "v2": "ear1-openbench-row-order-v2"}
 METRICS = {
     "der": ("ESD-ON", "DER", "ref_s", ("miss_s", "fa_s", "conf_s")),
     "cpcer": ("ESR-ON", "cpCER", "reference_characters", ("substitutions", "deletions", "insertions")),
@@ -27,9 +28,11 @@ def score_ear1(
     hyp_file: str,
     sessions_file: str,
     distance_backend: str = "builtin",
+    ear1_version: str = NODE_VERSION,
 ) -> tuple[dict[str, Any], PipelineNodeResult]:
     """Score converted rows and pool counts over every session in ``sessions_file``."""
 
+    scorer_version = SCORER_VERSIONS[ear1_version]
     metric = metric.lower()
     if metric not in METRICS:
         raise ValueError(f"Unsupported EAR-1 metric: {metric}")
@@ -46,7 +49,7 @@ def score_ear1(
         raise ValueError("Zero reference denominator for the track")
     value = sum(totals[key] for key in errors) / totals[denominator]
     result = {
-        "scorer_version": SCORER_VERSION,
+        "scorer_version": scorer_version,
         "task": task,
         "track": config.get("track"),
         "metric": label,
@@ -58,10 +61,10 @@ def score_ear1(
     node_result = PipelineNodeResult(
         stage="scoring",
         node_id=NODE_ID,
-        version=NODE_VERSION,
+        version=ear1_version,
         details={
             "backend": "ear1_scorer",
-            "scorer_version": SCORER_VERSION,
+            "scorer_version": scorer_version,
             "metric": metric,
             "distance_backend": distance_backend if metric == "cpcer" else None,
             "result": result,

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Score LongBench TREC and LSHT responses.
+Score class labels using SURE's local exact-label accuracy protocol.
 
 ## Task Scenarios
 
@@ -31,3 +31,6 @@ Runs in the scoring interpreter using the Python standard library.
 ## Limitations
 
 Explanations following the final label may change the extracted value.
+This node does not implement LongBench's class-substring matching and partial
+credit rules. Use a `scoring/longbench_classification` profile for TREC or LSHT
+compatibility; this node's existing behavior and pipeline ID are retained.

@@ -6,6 +6,8 @@ import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
+import numpy as np
+
 from sure_eval.evaluation.core.types import EvaluationFiles, EvaluationReport, MetricInputContract
 from sure_eval.evaluation.nodes.scoring.cosine_trial_scores import score_cosine_trials
 from sure_eval.evaluation.nodes.scoring.det_eer import score_eer
@@ -60,16 +62,27 @@ def evaluate_sv_files(
             work_dir=temp_dir,
         )
         scores = artifacts.scores()
-        labels = artifacts.labels()
-        results: dict[str, dict[str, object]] = {}
-        trace = [cosine_result]
-        for metric in requested_metrics:
-            if metric == "eer":
-                result = score_eer(scores, labels)
-            else:
-                result = score_min_dcf(scores, labels)
-            trace.append(result)
-            results[metric] = dict(result.details["result"])
+        labels: np.memmap | None = None
+        try:
+            labels = artifacts.labels()
+            results: dict[str, dict[str, object]] = {}
+            trace = [cosine_result]
+            for metric in requested_metrics:
+                if metric == "eer":
+                    result = score_eer(scores, labels)
+                else:
+                    result = score_min_dcf(scores, labels)
+                trace.append(result)
+                results[metric] = dict(result.details["result"])
+        finally:
+            # Release every mapping that opened before the temporary directory is
+            # removed: an open mapping keeps the files locked on Windows, and an
+            # exception traceback can still reference the arrays.
+            _release_trial_memmap(scores)
+            if labels is not None:
+                _release_trial_memmap(labels)
+            del labels
+            del scores
 
     member_pipeline_ids = tuple(_atomic_pipeline_id(metric) for metric in requested_metrics)
     if len(requested_metrics) == 1:
@@ -113,6 +126,14 @@ def evaluate_sv_files(
             "input_files": input_files.as_dict(),
         },
     )
+
+
+def _release_trial_memmap(array: object) -> None:
+    """Close the mapping behind a memmap so its file can be removed on Windows."""
+
+    mapping = getattr(array, "_mmap", None)
+    if mapping is not None:
+        mapping.close()
 
 
 def _normalize_metric(metric: str) -> str:

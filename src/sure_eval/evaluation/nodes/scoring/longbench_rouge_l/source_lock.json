@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/THUDM/LongBench",
+  "revision": "2e00731f8d0bff23dc4325161044d0ed8af94c1e",
+  "license": "MIT",
+  "source_files": [
+    "LongBench/metrics.py",
+    "LongBench/eval.py"
+  ],
+  "license_file": "LICENSE.longbench",
+  "adaptation": "Dataset-specific first-line preprocessing and maximum-over-references aggregation are retained. Strict schema validation is applied before scoring; unrelated tasks and heavy imports are omitted.",
+  "dependencies": {
+    "rouge": "1.0.1"
+  },
+  "dependency_note": "LongBench leaves rouge unpinned; this SURE node fixes rouge==1.0.1 for reproducibility."
+}

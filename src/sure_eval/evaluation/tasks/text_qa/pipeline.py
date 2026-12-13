@@ -3,6 +3,16 @@ from sure_eval.evaluation.nodes.scoring.text_qa.node import score
 from sure_eval.evaluation.nodes.scoring.numeric_exact_match.node import read_rows
 
 
+def evaluate_longbench(ref_file: str, hyp_file: str, *, profile: str):
+    from sure_eval.evaluation.nodes.scoring.longbench_qa.node import score as score_longbench
+    from sure_eval.evaluation.tasks._longbench import evaluate_longbench_files
+
+    return evaluate_longbench_files(
+        ref_file, hyp_file, task="text_qa", node_id="scoring/longbench_qa", metric="f1",
+        profile=profile, profiles=("multifieldqa_en", "triviaqa"), scorer=score_longbench,
+    )
+
+
 def evaluate(ref_file: str, hyp_file: str):
     refs, hyps = read_rows(ref_file), read_rows(hyp_file)
     if not refs or refs.keys() != hyps.keys():

@@ -296,6 +296,7 @@ def describe_from_contracts(
     language: str,
     node_ids: tuple[str, ...],
     contracts: tuple[dict[str, Any], ...],
+    node_version: str | None = None,
     task_config_path: Path,
     route_config_path: Path | None = None,
     conversion_steps: tuple[dict[str, Any], ...] = (),
@@ -307,7 +308,7 @@ def describe_from_contracts(
     executor: str = "",
 ) -> PipelineDescription:
     required_roles, optional_roles = merge_input_roles(contracts)
-    nodes = tuple(node_description(node_id) for node_id in node_ids)
+    nodes = tuple(node_description(node_id, version=node_version) for node_id in node_ids)
     node_paths = tuple(node["manifest_path"] for node in nodes)
     return PipelineDescription(
         task=task,
@@ -333,17 +334,24 @@ def describe_from_contracts(
     )
 
 
-def node_description(node_id: str) -> dict[str, Any]:
+def _component_version(manifest: dict[str, Any], version: str | None) -> str:
+    default = manifest.get("version", "unknown")
+    if version and version not in manifest.get("supported_versions", [default]):
+        raise ValueError(f"{manifest['id']} does not support version {version!r}")
+    return version or default
+
+
+def node_description(node_id: str, *, version: str | None = None) -> dict[str, Any]:
     manifest, path = load_node_manifest(node_id)
     return {
         "node_id": node_id,
         "stage": manifest.get("stage", node_id.split("/", 1)[0]),
-        "version": manifest.get("version", "unknown"),
+        "version": _component_version(manifest, version),
         "manifest_path": _display_path(path),
     }
 
 
-def conversion_description(conversion_id: str) -> dict[str, Any]:
+def conversion_description(conversion_id: str, *, version: str | None = None) -> dict[str, Any]:
     path = CONVERSION_ROOT / conversion_id / "manifest.yaml"
     manifest = load_yaml(path)
     script = CONVERSION_ROOT / conversion_id / "convert.py"
@@ -353,6 +361,8 @@ def conversion_description(conversion_id: str) -> dict[str, Any]:
         "manifest_path": _display_path(path),
         "script": _display_path(script),
     }
+    if version:
+        description["version"] = _component_version(manifest, version)
     for key in ("task", "metric", "source_format", "target_format"):
         if manifest.get(key) is not None:
             description[key] = manifest[key]

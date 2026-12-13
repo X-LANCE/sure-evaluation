@@ -3,6 +3,17 @@ from sure_eval.evaluation.nodes.scoring.numeric_exact_match.node import read_row
 from sure_eval.evaluation.nodes.scoring.text_summarization.node import score
 
 
+def evaluate_longbench(ref_file: str, hyp_file: str, *, profile: str):
+    from sure_eval.evaluation.nodes.scoring.longbench_rouge_l.node import score as score_longbench
+    from sure_eval.evaluation.tasks._longbench import evaluate_longbench_files
+
+    return evaluate_longbench_files(
+        ref_file, hyp_file, task="text_summarization", node_id="scoring/longbench_rouge_l",
+        metric="rouge_l", profile=profile, profiles=("multi_news", "gov_report", "samsum"),
+        scorer=score_longbench,
+    )
+
+
 def evaluate(ref_file: str, hyp_file: str):
     refs, hyps = read_rows(ref_file), read_rows(hyp_file)
     if not refs or refs.keys() != hyps.keys():

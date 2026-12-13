@@ -1,5 +1,6 @@
 id: scoring/ear1_scorer
 version: v1
+supported_versions: [v1, v2]
 stage: scoring
 language_sensitive: false
 input_schema: seglst
@@ -7,7 +8,7 @@ output_schema: ear1_metric_report
 implementation: sure_eval.evaluation.nodes.scoring.ear1_scorer.node
 backend:
   library: ear1_metrics
-  scorer_version: openbench-integration-0.1
+  scorer_versions: {v1: openbench-integration-0.1, v2: ear1-openbench-row-order-v2}
 metrics:
   - der
   - cpcer

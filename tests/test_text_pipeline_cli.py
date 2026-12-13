@@ -26,7 +26,12 @@ def test_text_route_cli(tmp_path, task, metric, ref, answer, expected):
         return result.output
 
     inventory = json.loads(invoke(["metric", "routes", task, "--metric", metric, "--json"]))
-    route, = inventory["routes"]
+    # Multiple benchmark profiles may share a metric; keep testing the original
+    # SURE route rather than relying on there being only one listed pipeline.
+    node = {"text_classification": "text_classification", "text_qa": "text_qa",
+            "text_summarization": "text_summarization"}.get(task, metric)
+    original_id = f"{task}.any.{metric}.{node}_v1"
+    route, = [route for route in inventory["routes"] if route["pipeline_id"] == original_id]
     pipeline = tmp_path / "pipeline.json"
     invoke(["metric", "describe", task, "--pipeline-id", route["pipeline_id"],
             "--output", str(pipeline)])

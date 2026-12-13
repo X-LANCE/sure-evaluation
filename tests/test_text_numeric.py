@@ -33,11 +33,15 @@ def test_incomplete_reasoning_cannot_supply_final_number(tmp_path):
     assert report.details["items"][0]["extracted"] is None
 
 
-def test_jsonl_content_u0085_is_not_record_separator(tmp_path):
+@pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])
+def test_jsonl_content_u0085_is_not_record_separator(tmp_path, separator):
     path = tmp_path / "rows.jsonl"
-    path.write_text(json.dumps({"instance_id": "a", "answer": "1", "text": "before\u0085after"}) + "\n")
+    content = json.dumps({"instance_id": "a", "answer": "1", "text": f"before{separator}after"},
+                         ensure_ascii=False) + "\n"
+    assert separator in content
+    path.write_text(content, encoding="utf-8")
 
     rows = read_rows(path)
 
     assert list(rows) == ["a"]
-    assert rows["a"]["text"] == "before\u0085after"
+    assert rows["a"]["text"] == f"before{separator}after"

@@ -9,3 +9,9 @@ input_contracts:
     alignment_key: instance_id
     aggregation: accuracy
     main_report: true
+  scoring/longbench_qa:
+    required_roles: [hyp, ref]
+    row_format: longbench_jsonl
+    alignment_key: instance_id
+    aggregation: mean_max_reference_score
+    main_report: true

@@ -8,8 +8,8 @@ ZIPs; the EAR-1 conversion profiles do that.
 
 ## Task Scenarios
 
-- SD: `sd.any.der.conversion_sd_ear1_submission_v1.ear1_scorer_v1`.
-- SA-ASR: `sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v1.ear1_norm_v1.ear1_scorer_v1`.
+- SD: `sd.any.der.conversion_sd_ear1_submission_v1.ear1_scorer_v2`.
+- SA-ASR: `sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v2.ear1_norm_v2.ear1_scorer_v2`.
 - Neither route is a task default.
 
 ## Input
@@ -33,12 +33,11 @@ ZIPs; the EAR-1 conversion profiles do that.
 ## Versioned Computation
 
 - Node id: `scoring/ear1_scorer`.
-- Version: `v1`.
-- Organizer scorer version: `openbench-integration-0.1`.
+- V2 reports `ear1-openbench-row-order-v2`. V1 reports `openbench-integration-0.1`.
 - Internal stages: `metric_scoring`, `pooled_aggregation`.
 - DER: collar 0, overlap scored, one speaker mapping per session. Error time
   is summed over sessions and divided by reference speaker time.
-- cpCER: per-speaker text joined in time order, speakers matched by minimum
+- cpCER: per-speaker text joined in input order (v1 time-sorted, v2 STM file order), speakers matched by minimum
   character edits, errors summed over reference characters.
 - `distance_backend`: `builtin` (default) or `agwer`. Totals are the same;
   the S/D/I split can differ on ties.
@@ -62,7 +61,7 @@ sure-eval env check --node scoring/ear1_scorer
   `2d2e578d6de56afe319603e7b0e0e56654f931c5`, `egs/ear1/local`), changed only
   by one line split for lint.
 - Session pooling in `node.py` follows the organizer `score.py`
-  (`openbench-integration-0.1`).
+  for the selected protocol.
 - https://earchallenge.github.io/ear1/
 - https://github.com/earchallenge/ear1-baselines
 

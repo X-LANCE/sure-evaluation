@@ -26,16 +26,18 @@ def describe_pipeline(
         metric=metric, language=language, pipeline_id=pipeline_id
     )
     resolved_language = _resolved_language(route, language)
+    ear1_version = (route.get("params") or {}).get("ear1_version")
     return describe_from_contracts(
         task="SA-ASR",
         pipeline_id=route_pipeline_id(route, language=resolved_language),
         metric=normalized_metric,
         language=resolved_language,
         node_ids=tuple(route["nodes"]),
+        node_version=ear1_version,
         contracts=(contract_from_manifest(manifest, route["input_contract"]),),
         task_config_path=manifest_path,
         route_config_path=routes_path,
-        conversion_steps=(conversion_description(_route_conversion(route)),),
+        conversion_steps=(conversion_description(_route_conversion(route), version=ear1_version),),
         computation_node_ids=(f"conversion/{_route_conversion(route)}", *tuple(route["nodes"])),
         execution_metrics=(normalized_metric,),
         script_module=__name__,

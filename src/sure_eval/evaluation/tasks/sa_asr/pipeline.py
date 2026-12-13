@@ -244,6 +244,7 @@ def evaluate_sa_asr_ear1_files(
     metric: str = "cpcer",
     language: str = "zh",
     distance_backend: str = "builtin",
+    ear1_version: str = "v1",
     conversion_output_dir: str | None = None,
 ) -> EvaluationReport:
     """Score an EAR-1 ESR-ON submission ZIP with the organizer cpCER rules."""
@@ -255,9 +256,9 @@ def evaluate_sa_asr_ear1_files(
     input_files = EvaluationFiles(roles={"ref": ref_file, "hyp": hyp_file, "sessions": sessions_file})
     _SA_ASR_EAR1_CONTRACT.validate(input_files)
     components = (
-        conversion_component(EAR1_CONVERSION_ID),
-        node_component("normalization/ear1_norm"),
-        node_component("scoring/ear1_scorer"),
+        conversion_component(EAR1_CONVERSION_ID, version=ear1_version),
+        node_component("normalization/ear1_norm", version=ear1_version),
+        node_component("scoring/ear1_scorer", version=ear1_version),
     )
     pipeline_id = build_atomic_pipeline_id("sa_asr", language, "cpcer", components)
     with tempfile.TemporaryDirectory(prefix="sure_sa_asr_ear1_") as temp_dir:
@@ -267,11 +268,13 @@ def evaluate_sa_asr_ear1_files(
             hyp_file=hyp_file,
             sessions_file=sessions_file,
             output_dir=work_dir,
+            row_order=ear1_version == "v2",
         )
         ref_norm, hyp_norm, norm_result = normalize_ear1_seglst_files(
             ref_file=conversion.ref_file,
             hyp_file=conversion.hyp_file,
             output_dir=work_dir,
+            ear1_version=ear1_version,
         )
         result, scoring_result = score_ear1(
             metric="cpcer",
@@ -279,6 +282,7 @@ def evaluate_sa_asr_ear1_files(
             hyp_file=hyp_norm,
             sessions_file=conversion.sessions_file,
             distance_backend=distance_backend,
+            ear1_version=ear1_version,
         )
     return EvaluationReport(
         task="SA-ASR",

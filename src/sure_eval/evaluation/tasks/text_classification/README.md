@@ -1,3 +1,7 @@
 # Text classification
 
-Default metric: `accuracy`. Input roles are `ref` and `hyp`, keyed by `instance_id`. The public guide lists exact pipeline IDs and accepted answers. [Task guide](../../../../../docs/tasks/text_classification.md)
+The default `accuracy` route remains SURE's local exact-label protocol.
+Separate exact pipeline IDs select the LongBench TREC and LSHT profiles.
+Input roles are `ref` and `hyp`, keyed by `instance_id`; LongBench references
+require both answer aliases and the class inventory. See the
+[task guide](../../../../../docs/tasks/text_classification.md).

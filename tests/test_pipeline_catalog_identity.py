@@ -79,9 +79,10 @@ def test_pipeline_catalog_has_new_kws_and_sa_asr_identities() -> None:
     assert all(row["computation_node_ids"][0] == "conversion/sa_asr__cpwer" for row in sa_asr_rows)
 
     cpcer_rows = [row for row in rows if row["task_alias"] == "sa_asr" and row["metric"] == "cpcer"]
-    assert [row["pipeline_id"] for row in cpcer_rows] == [
-        "sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v1.ear1_norm_v1.ear1_scorer_v1"
-    ]
+    assert {row["pipeline_id"] for row in cpcer_rows} == {
+        "sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v2.ear1_norm_v2.ear1_scorer_v2",
+        "sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v1.ear1_norm_v1.ear1_scorer_v1",
+    }
     assert cpcer_rows[0]["computation_node_ids"] == [
         "conversion/sa_asr__ear1_submission",
         "normalization/ear1_norm",

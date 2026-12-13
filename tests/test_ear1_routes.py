@@ -15,12 +15,17 @@ SD_EAR1 = "sd.any.der.conversion_sd_ear1_submission_v1.ear1_scorer_v1"
 SA_ASR_EAR1 = "sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v1.ear1_norm_v1.ear1_scorer_v1"
 
 
+SD_V2 = "sd.any.der.conversion_sd_ear1_submission_v1.ear1_scorer_v2"
+ESR_V2 = "sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v2.ear1_norm_v2.ear1_scorer_v2"
+V2_SCORER = "ear1-openbench-row-order-v2"
+
+
 def _expected(example: str) -> dict:
     return json.loads((EAR1 / example / "expected.json").read_text(encoding="utf-8"))
 
 
-def _run_sd(tmp_path, *, ref=None, hyp=None, sessions=None):
-    pipeline = build_pipeline_spec("sd", pipeline_id=SD_EAR1)
+def _run_sd(tmp_path, *, ref=None, hyp=None, sessions=None, pipeline_id=SD_EAR1):
+    pipeline = build_pipeline_spec("sd", pipeline_id=pipeline_id)
     return run_pipeline_spec(
         pipeline,
         output_dir=str(tmp_path / "out"),
@@ -30,13 +35,13 @@ def _run_sd(tmp_path, *, ref=None, hyp=None, sessions=None):
     )
 
 
-def _run_sa_asr(tmp_path):
-    pipeline = build_pipeline_spec("sa_asr", language="zh", metric="cpcer")
+def _run_sa_asr(tmp_path, *, pipeline_id=SA_ASR_EAR1, hyp=None):
+    pipeline = build_pipeline_spec("sa_asr", pipeline_id=pipeline_id)
     return run_pipeline_spec(
         pipeline,
         output_dir=str(tmp_path / "out"),
         ref_file=str(EAR1 / "esr" / "reference"),
-        hyp_file=str(EAR1 / "esr" / "submission.zip"),
+        hyp_file=str(hyp or EAR1 / "esr" / "submission.zip"),
         sessions_file=str(EAR1 / "esr" / "reference" / "sessions.json"),
     )
 
@@ -58,7 +63,7 @@ def test_ear1_routes_describe_their_node_chain():
     assert sd.conversion_steps[0]["id"] == "sd__ear1_submission"
 
     sa_asr = describe_pipeline("sa_asr", language="zh", metric="cpcer")
-    assert sa_asr.pipeline_id == SA_ASR_EAR1
+    assert sa_asr.pipeline_id == ESR_V2
     assert sa_asr.computation_node_ids == (
         "conversion/sa_asr__ear1_submission",
         "normalization/ear1_norm",
@@ -203,3 +208,43 @@ def test_ear1_scorer_env_check_fails_when_scipy_is_missing(monkeypatch):
     assert result.status == "failed"
     assert "scipy" in result.details["missing_imports"]
     assert "pip install" in result.fix
+
+@pytest.mark.parametrize("untimed", [False, True])
+def test_cpcer_v2_matches_native_row_order_scorer(tmp_path, untimed):
+    # Fixture includes out-of-order times, a readable starred row, an exclude
+    # interval, and an empty session. Golden counts come from organizer score.py.
+    hyp = EAR1 / "esr" / "submission.zip"
+    if untimed:
+        with zipfile.ZipFile(hyp) as src, zipfile.ZipFile(tmp_path / "zero.zip", "w") as dst:
+            for name in src.namelist():
+                rows = []
+                for line in src.read(name).decode().splitlines():
+                    fields = line.split(maxsplit=5)
+                    fields[3:5] = ["0", "0"]
+                    rows.append(" ".join(fields))
+                dst.writestr(name, "\n".join(rows))
+        hyp = tmp_path / "zero.zip"
+        with pytest.raises(ValueError, match="timestamp outside recording"):
+            _run_sa_asr(tmp_path, hyp=hyp)
+
+    summary = _run_sa_asr(tmp_path, pipeline_id=ESR_V2, hyp=hyp)
+    report = _report(tmp_path)
+    result = report["details"]["scoring_result"]
+    assert summary["pipeline_id"] == ESR_V2
+    assert result["scorer_version"] == V2_SCORER
+    assert result["counts"] == {
+        "substitutions": 7, "deletions": 2, "insertions": 15, "reference_characters": 11,
+    }
+    assert result["score"] == 24 / 11
+    assert [node["version"] for node in report["pipeline_trace"]] == ["v2", "v2"]
+
+
+def test_der_v2_matches_native_report_and_requires_real_intervals(tmp_path):
+    _run_sd(tmp_path, ref=EAR1 / "esd" / "reference", pipeline_id=SD_V2)
+    assert _report(tmp_path)["details"]["scoring_result"] == {
+        **_expected("esd"), "scorer_version": V2_SCORER,
+    }
+    invalid = tmp_path / "bad.rttm"
+    invalid.write_text("SPEAKER EVAL001 1 0 0 <NA> <NA> spk01 <NA> <NA>\n")
+    with pytest.raises(ValueError, match="timestamp outside recording"):
+        _run_sd(tmp_path, ref=invalid, pipeline_id=SD_V2)

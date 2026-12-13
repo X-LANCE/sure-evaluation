@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Score LongBench Multi-News, GovReport and SAMSum responses.
+Score summaries using SURE's local token-level ROUGE-L F1 protocol.
 
 ## Task Scenarios
 
@@ -31,3 +31,6 @@ Runs in the scoring interpreter using the Python standard library.
 ## Limitations
 
 The tokenizer is tailored to English and Chinese and applies no stemming.
+This is a local protocol, not the LongBench `rouge.Rouge` implementation. Use
+a `scoring/longbench_rouge_l` profile for LongBench-compatible scoring. The
+existing node and pipeline ID keep their original tokenization and scores.

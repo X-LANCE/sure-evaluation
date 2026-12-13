@@ -5,6 +5,7 @@ metric: der
 source_format: ear1_esd_submission_zip
 target_format: seglst
 used_by:
+  - sd.any.der.conversion_sd_ear1_submission_v1.ear1_scorer_v2
   - sd.any.der.conversion_sd_ear1_submission_v1.ear1_scorer_v1
 scripts:
   convert: src/sure_eval/evaluation/conversion/sd__ear1_submission/convert.py

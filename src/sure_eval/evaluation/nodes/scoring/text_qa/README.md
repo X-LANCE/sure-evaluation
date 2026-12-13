@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Score LongBench MultiFieldQA-en and TriviaQA responses.
+Score short answers using SURE's local normalized exact-match protocol.
 
 ## Task Scenarios
 
@@ -30,4 +30,7 @@ Runs in the scoring interpreter using the Python standard library.
 
 ## Limitations
 
-The score measures short-answer exact match. Paraphrases may receive zero credit.
+The score measures short-answer exact match. Paraphrases may receive zero
+credit. It is not LongBench's token F1 protocol; use a `scoring/longbench_qa`
+profile when official LongBench QA scoring is required. This node and its
+existing pipeline ID retain their original behavior.

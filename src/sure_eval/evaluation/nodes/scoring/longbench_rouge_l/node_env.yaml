@@ -1,0 +1,17 @@
+id: scoring/longbench_rouge_l
+group: text-longbench
+runtime:
+  type: pip
+  optional: true
+  gpu: false
+packages:
+  - name: rouge
+    version: "==1.0.1"
+verify:
+  imports:
+    - rouge
+  files: []
+notes:
+  - Install the longbench extra in the scoring interpreter (rouge==1.0.1).
+  - The node validates the installed distribution version before scoring.
+  - No model, checkpoint or network request is needed at scoring time.

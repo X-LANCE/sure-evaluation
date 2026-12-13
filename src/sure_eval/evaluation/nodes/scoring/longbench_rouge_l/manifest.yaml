@@ -1,0 +1,24 @@
+id: scoring/longbench_rouge_l
+version: v1
+stage: scoring
+language_sensitive: false
+implementation: sure_eval.evaluation.nodes.scoring.longbench_rouge_l.node
+runtime: in_process
+metrics: [rouge_l]
+profiles:
+  multi_news:
+    prediction_processing: full_response
+  gov_report:
+    prediction_processing: full_response
+  samsum:
+    prediction_processing: first_line_after_leading_newlines
+input_contract:
+  required_roles: [hyp, ref]
+  row_format: jsonl
+  alignment_key: instance_id
+  aggregation: mean_of_max_reference_rouge_l_f1
+upstream:
+  repository: https://github.com/THUDM/LongBench
+  revision: 2e00731f8d0bff23dc4325161044d0ed8af94c1e
+  license: MIT
+  source_lock: source_lock.json

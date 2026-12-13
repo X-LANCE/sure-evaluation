@@ -7,14 +7,14 @@ It does not score.
 
 ## Task Scenarios
 
-- SA-ASR: `sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v1.ear1_norm_v1.ear1_scorer_v1`.
+- SA-ASR: `sa_asr.zh.cpcer.conversion_sa_asr_ear1_submission_v2.ear1_norm_v2.ear1_scorer_v2`.
 
 ## Input
 
 - Schema: `seglst`.
 - Roles: `ref`, `hyp`.
-- `*` and `exclude` handling must already be done by
-  `conversion/sa_asr__ear1_submission`, because this node removes `*`.
+- V2 removes asterisks from NFKC-normalized reference text, preserving other text.
+- V1 receives rows with legacy exclusion intervals already applied.
 
 ## Output
 
@@ -25,7 +25,7 @@ It does not score.
 ## Versioned Computation
 
 - Node id: `normalization/ear1_norm`.
-- Version: `v1`.
+- Supported versions: `v1`, `v2`.
 - Internal stages: `seglst_parse`, `ear1_text_normalize`.
 - Rule: Unicode NFKC, lowercase, remove whitespace and Unicode punctuation
   (category `P*`). Digits, symbols and traditional characters are kept.

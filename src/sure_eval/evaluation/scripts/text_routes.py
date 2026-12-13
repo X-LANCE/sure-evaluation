@@ -27,5 +27,8 @@ def describe(task, *, script_module, metric=None, pipeline_id=None):
 
 def execute(task, ref_file, hyp_file, *, output_dir, script_module, metric=None, pipeline_id=None):
     description = describe(task, script_module=script_module, metric=metric, pipeline_id=pipeline_id)
-    report = call_route_executor({"executor": description.executor}, ref_file=ref_file, hyp_file=hyp_file)
+    routes, _ = load_task_routes(task)
+    route = find_pipeline_route(routes, pipeline_id=description.pipeline_id)
+    selectors = {"profile": route["profile"]} if "profile" in route else {}
+    report = call_route_executor(route, ref_file=ref_file, hyp_file=hyp_file, **selectors)
     return write_route_run_outputs(report=report, description=description, output_dir=output_dir)

@@ -1,0 +1,22 @@
+id: scoring/longbench_classification
+version: v1
+stage: scoring
+language_sensitive: false
+implementation: sure_eval.evaluation.nodes.scoring.longbench_classification.node
+runtime: in_process
+metrics: [accuracy]
+profiles:
+  trec:
+    prediction_processing: first_line_after_leading_newlines
+  lsht:
+    prediction_processing: first_line_after_leading_newlines
+input_contract:
+  required_roles: [hyp, ref]
+  row_format: jsonl
+  alignment_key: instance_id
+  aggregation: mean_of_max_reference_classification_credit
+upstream:
+  repository: https://github.com/THUDM/LongBench
+  revision: 2e00731f8d0bff23dc4325161044d0ed8af94c1e
+  license: MIT
+  source_lock: source_lock.json
