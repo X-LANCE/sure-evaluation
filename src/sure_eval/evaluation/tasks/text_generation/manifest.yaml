@@ -1,0 +1,29 @@
+task: TEXT_GENERATION
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.text_generation.pipeline.evaluate
+default_metric: numeric_exact_match
+input_contracts:
+  scoring/numeric_exact_match:
+    required_roles: [hyp, ref]
+    row_format: jsonl
+    alignment_key: instance_id
+    aggregation: accuracy
+    main_report: true
+  scoring/multiple_choice_accuracy:
+    required_roles: [hyp, ref]
+    row_format: jsonl
+    alignment_key: instance_id
+    aggregation: mean
+    main_report: true
+  scoring/ifeval_strict:
+    required_roles: [hyp, ref]
+    row_format: jsonl
+    alignment_key: instance_id
+    aggregation: mean
+    main_report: true
+  scoring/paragraph_retrieval:
+    required_roles: [hyp, ref]
+    row_format: jsonl
+    alignment_key: instance_id
+    aggregation: mean
+    main_report: true

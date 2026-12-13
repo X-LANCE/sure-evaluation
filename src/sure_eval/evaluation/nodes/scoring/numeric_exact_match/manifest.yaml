@@ -1,0 +1,11 @@
+id: scoring/numeric_exact_match
+version: v1
+stage: scoring
+language_sensitive: false
+implementation: sure_eval.evaluation.nodes.scoring.numeric_exact_match.node
+metrics: [numeric_exact_match]
+input_contract:
+  required_roles: [hyp, ref]
+  row_format: jsonl
+  alignment_key: instance_id
+  aggregation: accuracy

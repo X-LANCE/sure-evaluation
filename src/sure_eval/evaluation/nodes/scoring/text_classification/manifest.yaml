@@ -1,0 +1,11 @@
+id: scoring/text_classification
+version: v1
+stage: scoring
+language_sensitive: false
+implementation: sure_eval.evaluation.nodes.scoring.text_classification.node
+metrics: [accuracy]
+input_contract:
+  required_roles: [hyp, ref]
+  row_format: jsonl
+  alignment_key: instance_id
+  aggregation: accuracy

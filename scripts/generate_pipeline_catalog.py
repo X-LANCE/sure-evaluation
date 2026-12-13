@@ -15,6 +15,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = REPO_ROOT / "docs" / "pipeline_catalog.jsonl"
 
 DISCOVERY_TASKS = (
+    "text_generation",
+    "text_classification",
+    "text_qa",
+    "text_summarization",
     "asr",
     "s2tt",
     "sd",

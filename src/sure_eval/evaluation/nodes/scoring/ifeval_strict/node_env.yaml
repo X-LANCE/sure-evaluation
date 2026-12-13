@@ -1,0 +1,11 @@
+id: scoring/ifeval_strict
+group: text-instruction-following
+runtime:
+  type: in_process
+  optional: true
+  gpu: false
+verify:
+  imports:
+    - instruction_following_eval.evaluation_lib
+    - langdetect
+  files: []

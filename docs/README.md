@@ -3,6 +3,7 @@
 ## Use SURE-EVALUATION
 
 - [Installation](installation.md): clean source installation and base smoke test
+- [Text prediction contract](contracts/text_predictions.md) for scoring aligned JSONL files
 - [Task Guides](tasks/README.md): metrics, input contracts, exact pipelines, and examples
 - [Environment Management](environment.md): prepare only selected optional nodes
 - [Pipeline Catalog](pipeline_catalog.md): committed route-to-node inventory
