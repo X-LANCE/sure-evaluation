@@ -2,28 +2,27 @@
 
 ## Purpose
 
-`scoring/det_eer` computes equal error rate from aligned speaker-verification
-scores and binary labels. It reports the operating point where miss and false
-alarm rates are equal; it does not perform embedding extraction or trial
-scoring.
+`scoring/det_eer` computes equal error rate from aligned scores and binary
+labels for speaker verification or audio deepfake detection. It reports the
+operating point where miss and false alarm rates are equal.
 
 ## Task Scenarios
 
 - SV EER: `sv.any.eer.cosine_trial_scores_v1.det_eer_v1`.
-- It is the default final metric node for the SV `eer` route.
+- ADD EER: `add.any.eer.det_eer_v1`.
 
 ## Input
 
 - Schema: `scores_plus_binary_labels`.
 - Inputs are one-dimensional score and label arrays with equal non-zero length.
-- Labels must be binary: `1` for target and `0` for nontarget.
-- Both target and nontarget trials are required, and scores must be finite.
+- Labels must be binary: `1` for the positive class and `0` for the negative class.
+- Both classes are required, and scores must be finite.
 
 ## Output
 
 - Schema: `eer_report`.
 - Report fields include `metric_name`, `score`, `eer_percent`, `threshold`, and
-  `unit`.
+  `interpolation`.
 - EER is reported as a percentage; lower scores are better.
 
 ## Versioned Computation
@@ -36,7 +35,7 @@ scoring.
   linearly interpolated; if no crossing exists, the closest DET point is used.
 - Internal stages:
   - `det_curve`
-  - `eer_linear_interpolation`
+  - `crossing_interpolation`
 
 ## Runtime and Assets
 
@@ -54,7 +53,6 @@ scoring.
 
 ## Limitations
 
-- The node accepts binary target/nontarget verification trials only.
 - Trial weights, calibration, confidence intervals, and condition-level
   breakdowns are not implemented.
 - The reported threshold is in the same score domain as the input scorer.

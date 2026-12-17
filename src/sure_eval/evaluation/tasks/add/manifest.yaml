@@ -1,0 +1,12 @@
+task: ADD
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files
+default_metric: eer
+metrics: [eer]
+input_contracts:
+  task/add_clip_scores:
+    required_roles: [reference_jsonl, sample_output]
+    row_format: add_clip_scores_jsonl
+    alignment_key: key
+    aggregation: dataset_eer
+    purpose: audio_deepfake_detection_clip_eer

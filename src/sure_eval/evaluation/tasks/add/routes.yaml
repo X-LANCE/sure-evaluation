@@ -1,0 +1,8 @@
+task: ADD
+language_sensitive: false
+routes:
+  - metric: eer
+    pipeline_id: add.any.eer.det_eer_v1
+    nodes: [scoring/det_eer]
+    input_contract: task/add_clip_scores
+    executor: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files

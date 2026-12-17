@@ -155,10 +155,10 @@ def run_metric_pipeline(
         None, "--label-spec", help="Classification label spec path or id"
     ),
     reference_jsonl: Optional[str] = typer.Option(
-        None, "--reference-jsonl", help="KWS/VAD/DOA/full-duplex reference JSONL"
+        None, "--reference-jsonl", help="ADD/KWS/VAD/DOA/full-duplex reference JSONL"
     ),
     sample_output: Optional[str] = typer.Option(
-        None, "--sample-output", help="KWS/VAD/SV/DOA/full-duplex model output JSONL"
+        None, "--sample-output", help="ADD/KWS/VAD/SV/DOA/full-duplex model output JSONL"
     ),
     dimension: Optional[str] = typer.Option(
         None, "--dimension", help="Canonical DOA dimension: 2d or 3d"

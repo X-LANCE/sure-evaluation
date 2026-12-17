@@ -622,8 +622,8 @@ def _describe_kwargs(
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs
-    if task == "lid":
-        kwargs = {"metric": metric or "accuracy"}
+    if task in {"lid", "add"}:
+        kwargs = {"metric": metric or ("eer" if task == "add" else "accuracy")}
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs

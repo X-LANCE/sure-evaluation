@@ -225,6 +225,7 @@ packages and Git.
 | DOA | MAE, RMSE, threshold accuracy, localization precision/recall/F1 | [DOA](docs/tasks/doa.md) |
 | MER | Static & 0.5s dynamic Valence-Arousal RMSE, MAE, PCC, R2, CCC | [MER](docs/tasks/mer.md) |
 | LID | Spoken-language label accuracy | [LID](docs/tasks/lid.md) |
+| ADD | Clip-level audio deepfake detection EER | [ADD](docs/tasks/add.md) |
 
 Each task guide defines its input contract, registered metrics, exact pipeline
 IDs, nodes, and run examples. The generated

@@ -34,6 +34,7 @@ DISCOVERY_TASKS = (
     "doa",
     "mer",
     "lid",
+    "add",
     "sv",
     "rir",
 )
