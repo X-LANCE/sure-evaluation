@@ -155,10 +155,10 @@ def run_metric_pipeline(
         None, "--label-spec", help="Classification label spec path or id"
     ),
     reference_jsonl: Optional[str] = typer.Option(
-        None, "--reference-jsonl", help="KWS/VAD/DOA/full-duplex reference JSONL"
+        None, "--reference-jsonl", help="ADD/KWS/VAD/DOA/full-duplex reference JSONL"
     ),
     sample_output: Optional[str] = typer.Option(
-        None, "--sample-output", help="KWS/VAD/SV/DOA/full-duplex model output JSONL"
+        None, "--sample-output", help="ADD/KWS/VAD/SV/DOA/full-duplex model output JSONL"
     ),
     dimension: Optional[str] = typer.Option(
         None, "--dimension", help="Canonical DOA dimension: 2d or 3d"
@@ -177,6 +177,9 @@ def run_metric_pipeline(
     ),
     trial_manifest: Optional[str] = typer.Option(
         None, "--trial-manifest", help="SV evaluator-owned trial manifest"
+    ),
+    asv_scores: Optional[str] = typer.Option(
+        None, "--asv-scores", help="ASVspoof 2019 LA ASV trial scores"
     ),
     wekws_label_file: Optional[str] = typer.Option(
         None, "--wekws-label-file", help="WeKWS label file"
@@ -242,6 +245,7 @@ def run_metric_pipeline(
             timestamp_tolerance_sec=timestamp_tolerance_sec,
             prediction_activity_policy=prediction_activity_policy,
             trial_manifest=trial_manifest,
+            asv_scores=asv_scores,
             wekws_label_file=wekws_label_file,
             wekws_score_file=wekws_score_file,
             wekws_frame_score_file=wekws_frame_score_file,

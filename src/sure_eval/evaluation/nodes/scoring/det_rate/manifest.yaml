@@ -1,0 +1,8 @@
+id: scoring/det_rate
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: scores_plus_binary_labels
+output_schema: det_rate_report
+implementation: sure_eval.evaluation.nodes.scoring.det_rate.node
+metrics: [far_at_frr_1pct, frr_at_far_1pct]

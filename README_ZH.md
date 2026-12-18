@@ -203,6 +203,7 @@ node-local 虚拟环境只保留在本地，不会进入安装包或 Git。
 | DOA | MAE、RMSE、阈值准确率、定位 precision/recall/F1 | [DOA](docs/tasks/doa.md) |
 | MER | 静态与 0.5 秒动态效价唤醒度 RMSE、MAE、PCC、R2、CCC | [MER](docs/tasks/mer.md) |
 | LID | 语种标签准确率 | [LID](docs/tasks/lid.md) |
+| ADD | 音频片段级深度伪造检测 EER、FAR@FRR≤1%、FRR@FAR≤1%、可配置 minDCF、ASVspoof 2019 LA min t-DCF | [ADD](docs/tasks/add.md) |
 
 每份任务指南都会说明输入 contract、已注册 metric、精确 pipeline ID、节点和
 运行示例。自动生成的 [pipeline catalog](docs/pipeline_catalog.md) 包含已声明

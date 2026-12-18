@@ -14,6 +14,7 @@ _TASK_MODULES = {
     "doa": "sure_eval.evaluation.scripts.doa",
     "mer": "sure_eval.evaluation.scripts.mer",
     "lid": "sure_eval.evaluation.scripts.lid",
+    "add": "sure_eval.evaluation.scripts.add",
     "sv": "sure_eval.evaluation.scripts.sv",
     "classification": "sure_eval.evaluation.scripts.classification",
     "ser": "sure_eval.evaluation.scripts.classification",

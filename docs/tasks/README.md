@@ -31,4 +31,5 @@ multi-metric bundles, see [Pipeline Catalog](../pipeline_catalog.md).
 - [DOA — Direction of Arrival](./doa.md)
 - [MER — Music Emotion Recognition](./mer.md)
 - [LID — Spoken Language Identification](./lid.md)
+- [ADD — Audio Deepfake Detection](./add.md)
 - [SLU — Spoken Language Understanding](./slu.md)

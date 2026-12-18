@@ -1,0 +1,30 @@
+task: ADD
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files
+default_metric: eer
+metrics: [eer, far_at_frr_1pct, frr_at_far_1pct, min_dcf, min_tdcf_asvspoof2019_la]
+input_contracts:
+  task/add_clip_scores:
+    required_roles: [reference_jsonl, sample_output]
+    row_format: add_clip_scores_jsonl
+    alignment_key: key
+    aggregation: dataset_eer
+    purpose: audio_deepfake_detection_clip_eer
+  task/add_det_operating_point:
+    required_roles: [reference_jsonl, sample_output]
+    row_format: add_clip_scores_jsonl
+    alignment_key: key
+    aggregation: dataset_det_operating_point
+    purpose: audio_deepfake_detection_operating_point
+  task/add_detection_cost:
+    required_roles: [reference_jsonl, sample_output]
+    row_format: add_clip_scores_jsonl
+    alignment_key: key
+    aggregation: dataset_min_dcf
+    purpose: audio_deepfake_detection_cost
+  task/add_asvspoof2019_la:
+    required_roles: [reference_jsonl, sample_output, asv_scores]
+    row_format: add_clip_scores_jsonl_plus_asvspoof2019_asv_scores
+    alignment_key: key
+    aggregation: dataset_min_tdcf
+    purpose: asvspoof2019_la_tandem_detection_cost

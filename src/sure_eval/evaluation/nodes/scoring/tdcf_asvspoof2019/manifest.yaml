@@ -1,0 +1,8 @@
+id: scoring/tdcf_asvspoof2019
+version: v1
+stage: scoring
+language_sensitive: false
+input_schema: add_clip_scores_plus_asvspoof2019_asv_scores
+output_schema: tdcf_asvspoof2019_report
+implementation: sure_eval.evaluation.nodes.scoring.tdcf_asvspoof2019.node
+metrics: [min_tdcf_asvspoof2019_la]

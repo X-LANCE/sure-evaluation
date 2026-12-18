@@ -1,0 +1,28 @@
+task: ADD
+language_sensitive: false
+routes:
+  - metric: eer
+    pipeline_id: add.any.eer.det_eer_v1
+    nodes: [scoring/det_eer]
+    input_contract: task/add_clip_scores
+    executor: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files
+  - metric: far_at_frr_1pct
+    pipeline_id: add.any.far_at_frr_1pct.det_rate_v1
+    nodes: [scoring/det_rate]
+    input_contract: task/add_det_operating_point
+    executor: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files
+  - metric: frr_at_far_1pct
+    pipeline_id: add.any.frr_at_far_1pct.det_rate_v1
+    nodes: [scoring/det_rate]
+    input_contract: task/add_det_operating_point
+    executor: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files
+  - metric: min_dcf
+    pipeline_id: add.any.min_dcf.add_min_dcf_v1
+    nodes: [scoring/add_min_dcf]
+    input_contract: task/add_detection_cost
+    executor: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files
+  - metric: min_tdcf_asvspoof2019_la
+    pipeline_id: add.any.min_tdcf_asvspoof2019_la.tdcf_asvspoof2019_v1
+    nodes: [scoring/tdcf_asvspoof2019]
+    input_contract: task/add_asvspoof2019_la
+    executor: sure_eval.evaluation.tasks.add.pipeline.evaluate_add_files
