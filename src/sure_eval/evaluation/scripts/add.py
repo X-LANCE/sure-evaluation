@@ -14,7 +14,7 @@ from sure_eval.evaluation.scripts.contracts import (
 )
 
 
-def describe_pipeline(*, metric: str = "eer", pipeline_id: str | None = None):
+def describe_pipeline(*, metric: str | None = None, pipeline_id: str | None = None):
     description, _ = _select_route(metric=metric, pipeline_id=pipeline_id)
     return description
 
@@ -24,25 +24,34 @@ def run(
     sample_output: str,
     *,
     output_dir: str,
-    metric: str = "eer",
+    metric: str | None = None,
     pipeline_id: str | None = None,
+    min_dcf: dict[str, float | bool] | None = None,
+    asv_scores: str | None = None,
 ):
     if not output_dir:
         raise ValueError("output_dir is required")
     description, route = _select_route(metric=metric, pipeline_id=pipeline_id)
-    report = call_route_executor(route, reference_jsonl=reference_jsonl, sample_output=sample_output)
+    report = call_route_executor(
+        route,
+        reference_jsonl=reference_jsonl,
+        sample_output=sample_output,
+        metric=route["metric"],
+        min_dcf=min_dcf,
+        asv_scores=asv_scores,
+    )
     return write_route_run_outputs(report=report, description=description, output_dir=output_dir)
 
 
-def _select_route(*, metric: str, pipeline_id: str | None):
+def _select_route(*, metric: str | None, pipeline_id: str | None):
     manifest, manifest_path = load_task_manifest("add")
     routes, routes_path = load_task_routes("add")
     if pipeline_id:
         route = find_pipeline_route(routes, pipeline_id=pipeline_id)
-        if route["metric"] != metric:
+        if metric is not None and route["metric"] != metric:
             raise ValueError(f"ADD pipeline {pipeline_id!r} does not report {metric!r}")
     else:
-        route = find_metric_route(routes, metric=metric)
+        route = find_metric_route(routes, metric=metric or manifest["default_metric"])
     description = describe_from_contracts(
         task="ADD",
         pipeline_id=route["pipeline_id"],

@@ -23,6 +23,7 @@ ROLE_TO_CLI_ARG = {
     "reference_jsonl": "reference_jsonl",
     "sample_output": "sample_output",
     "trial_manifest": "trial_manifest",
+    "asv_scores": "asv_scores",
     "wekws_label_file": "wekws_label_file",
     "wekws_score_file": "wekws_score_file",
     "wekws_frame_score_file": "wekws_frame_score_file",
@@ -87,6 +88,8 @@ def build_pipeline_spec(
         run_args.setdefault("samples_jsonl", None)
     if normalized_task == "kws":
         run_args.update(target_fa_per_hour=0.1, include_roc=False, match_tolerance_sec=1.0)
+    if normalized_task == "add" and description.metric == "min_dcf":
+        run_args["min_dcf"] = dict(p_bonafide=None, c_frr=None, c_far=None, normalize=None)
     run_args["output_dir"] = None
 
     if "scoring/llm_judge" in description.node_ids:
@@ -184,10 +187,9 @@ def list_metric_routes(
         suffix = f" ({', '.join(filters)})" if filters else ""
         raise ValueError(f"No configured routes found for task {task!r}{suffix}")
 
-    # Full-duplex chooses one primary metric for the task. Keep that task-level
-    # default visible even when discovery is filtered to another timing metric.
+    # Keep the primary task route visible when discovery filters to another metric.
     task_default_pipeline_id = (
-        str(build_pipeline_spec(task)["pipeline_id"]) if route_task == "full_duplex" else None
+        str(build_pipeline_spec(task)["pipeline_id"]) if route_task in {"add", "full_duplex"} else None
     )
     entries: list[dict[str, Any]] = []
     for route, pipeline_id in matched:
@@ -411,6 +413,7 @@ def run_pipeline_spec(
     timestamp_tolerance_sec: float | None = None,
     prediction_activity_policy: str | None = None,
     trial_manifest: str | None = None,
+    asv_scores: str | None = None,
     wekws_label_file: str | None = None,
     wekws_score_file: str | None = None,
     wekws_frame_score_file: str | None = None,
@@ -453,6 +456,7 @@ def run_pipeline_spec(
         "timestamp_tolerance_sec": timestamp_tolerance_sec,
         "prediction_activity_policy": prediction_activity_policy,
         "trial_manifest": trial_manifest,
+        "asv_scores": asv_scores,
         "wekws_label_file": wekws_label_file,
         "wekws_score_file": wekws_score_file,
         "wekws_frame_score_file": wekws_frame_score_file,
@@ -622,8 +626,10 @@ def _describe_kwargs(
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs
-    if task in {"lid", "add"}:
-        kwargs = {"metric": metric or ("eer" if task == "add" else "accuracy")}
+    if task == "add":
+        return {"pipeline_id": pipeline_id} if pipeline_id else {"metric": metric}
+    if task == "lid":
+        kwargs = {"metric": metric or "accuracy"}
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs
@@ -871,6 +877,10 @@ def _run_kwargs_from_pipeline(pipeline: dict[str, Any]) -> dict[str, Any]:
             value = (pipeline.get("run_args") or {}).get(key)
             if value is not None:
                 kwargs[key] = value
+    if task == "add":
+        min_dcf = (pipeline.get("run_args") or {}).get("min_dcf")
+        if min_dcf is not None:
+            kwargs["min_dcf"] = min_dcf
     return kwargs
 
 

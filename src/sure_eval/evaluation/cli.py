@@ -178,6 +178,9 @@ def run_metric_pipeline(
     trial_manifest: Optional[str] = typer.Option(
         None, "--trial-manifest", help="SV evaluator-owned trial manifest"
     ),
+    asv_scores: Optional[str] = typer.Option(
+        None, "--asv-scores", help="ASVspoof 2019 LA ASV trial scores"
+    ),
     wekws_label_file: Optional[str] = typer.Option(
         None, "--wekws-label-file", help="WeKWS label file"
     ),
@@ -242,6 +245,7 @@ def run_metric_pipeline(
             timestamp_tolerance_sec=timestamp_tolerance_sec,
             prediction_activity_policy=prediction_activity_policy,
             trial_manifest=trial_manifest,
+            asv_scores=asv_scores,
             wekws_label_file=wekws_label_file,
             wekws_score_file=wekws_score_file,
             wekws_frame_score_file=wekws_frame_score_file,
