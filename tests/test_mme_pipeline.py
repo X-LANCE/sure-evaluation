@@ -64,8 +64,8 @@ def test_mme_pipeline_reports_acc_and_acc_plus(tmp_path) -> None:
     assert acc.score == 0.75
     assert pair.score == 0.5
     assert acc.details["scoring_result"]["acc_plus"] == 0.5
-    assert acc.pipeline_id == "mme.any.acc.mme_accuracy_v1"
-    assert pair.pipeline_id == "mme.any.acc_plus.mme_accuracy_v1"
+    assert acc.pipeline_id == "mme.any.acc.conversion_vision_mme_test_v1.mme_accuracy_v2"
+    assert pair.pipeline_id == "mme.any.acc_plus.conversion_vision_mme_test_v1.mme_accuracy_v2"
 
     from sure_eval.evaluation.cli_adapters import build_pipeline_spec, run_pipeline_spec
 

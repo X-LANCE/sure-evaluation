@@ -7,7 +7,7 @@ The scoring language selector is `any` (language-independent).
 
 | Metric | Exact pipeline ID |
 | --- | --- |
-| `circular_accuracy` | `mmbench.any.circular_accuracy.mmbench_circular_v1` |
+| `circular_accuracy` | `mmbench.any.circular_accuracy.conversion_vision_mmbench_en_dev_v2.mmbench_circular_v2` |
 
 All routes above are defaults for their respective metrics and use
 [`scoring/mmbench_circular`](../../src/sure_eval/evaluation/nodes/scoring/mmbench_circular/README.md). Scores are fractions in **[0, 1]**;
@@ -38,7 +38,7 @@ model predictions already available:
 ```bash
 sure-eval metric routes mmbench --language any --metric circular_accuracy --json
 sure-eval metric describe mmbench \
-  --pipeline-id mmbench.any.circular_accuracy.mmbench_circular_v1 \
+  --pipeline-id mmbench.any.circular_accuracy.conversion_vision_mmbench_en_dev_v2.mmbench_circular_v2 \
   --output /tmp/mmbench-pipeline.json
 sure-eval env setup --pipeline /tmp/mmbench-pipeline.json --dry-run
 sure-eval env check --pipeline /tmp/mmbench-pipeline.json

@@ -1,5 +1,5 @@
 id: scoring/mathvista_accuracy
-version: v1
+version: v2
 stage: scoring
 language_sensitive: false
 input_schema: vision_samples_and_predictions
@@ -10,6 +10,7 @@ metrics:
 reported_fields:
   - accuracy
   - breakdowns
+  - truncated_predictions
   - per_sample
 notes:
   - Integer answers use integer normalization.

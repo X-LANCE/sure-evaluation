@@ -2,7 +2,13 @@
 
 from sure_eval.evaluation.core.types import EvaluationFiles, EvaluationReport, MetricInputContract
 from sure_eval.evaluation.nodes.scoring.chartqa_relaxed import score_chartqa_samples
-from sure_eval.evaluation.pipeline_identity import build_atomic_pipeline_id, component_trace_ids, node_component
+from sure_eval.evaluation.pipeline_identity import (
+    build_atomic_pipeline_id,
+    component_trace_ids,
+    conversion_component,
+    node_component,
+)
+from sure_eval.evaluation.vision_profiles import validate_vision_profile
 from sure_eval.evaluation.vision_samples import read_vision_predictions_jsonl, read_vision_samples_jsonl
 
 _CONTRACT = MetricInputContract(
@@ -16,17 +22,28 @@ _CONTRACT = MetricInputContract(
 
 
 def evaluate_chartqa_files(
-    *, samples_jsonl: str, predictions_jsonl: str, metric: str = "relaxed_accuracy"
+    *,
+    samples_jsonl: str,
+    predictions_jsonl: str,
+    metric: str = "relaxed_accuracy",
+    require_complete_profile: bool = False,
 ) -> EvaluationReport:
     if metric.strip().lower() != "relaxed_accuracy":
         raise ValueError(f"Unsupported ChartQA metric: {metric}")
     files = EvaluationFiles(roles={"samples_jsonl": samples_jsonl, "predictions_jsonl": predictions_jsonl})
     _CONTRACT.validate(files)
+    samples = read_vision_samples_jsonl(samples_jsonl)
+    profile_validation = validate_vision_profile("chartqa", samples)
+    if require_complete_profile and not profile_validation["complete"]:
+        raise ValueError(f"Incomplete ChartQA profile: {profile_validation['issues']}")
     result = score_chartqa_samples(
-        read_vision_samples_jsonl(samples_jsonl),
+        samples,
         read_vision_predictions_jsonl(predictions_jsonl),
     )
-    components = (node_component("scoring/chartqa_relaxed"),)
+    components = (
+        conversion_component("vision_chartqa_test"),
+        node_component("scoring/chartqa_relaxed"),
+    )
     pipeline_id = build_atomic_pipeline_id("chartqa", "any", "relaxed_accuracy", components)
     return EvaluationReport(
         task="ChartQA",
@@ -43,5 +60,6 @@ def evaluate_chartqa_files(
             "scoring_result": result.details,
             "input_contract": _CONTRACT.as_dict(),
             "input_files": files.as_dict(),
+            "profile_validation": profile_validation,
         },
     )

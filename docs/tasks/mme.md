@@ -7,8 +7,8 @@ The scoring language selector is `any` (language-independent).
 
 | Metric | Exact pipeline ID |
 | --- | --- |
-| `acc` | `mme.any.acc.mme_accuracy_v1` |
-| `acc_plus` | `mme.any.acc_plus.mme_accuracy_v1` |
+| `acc` | `mme.any.acc.conversion_vision_mme_test_v1.mme_accuracy_v2` |
+| `acc_plus` | `mme.any.acc_plus.conversion_vision_mme_test_v1.mme_accuracy_v2` |
 
 All routes above are defaults for their respective metrics and use
 [`scoring/mme_accuracy`](../../src/sure_eval/evaluation/nodes/scoring/mme_accuracy/README.md). Scores are fractions in **[0, 1]**;
@@ -39,7 +39,7 @@ model predictions already available:
 ```bash
 sure-eval metric routes mme --language any --metric acc --json
 sure-eval metric describe mme \
-  --pipeline-id mme.any.acc.mme_accuracy_v1 \
+  --pipeline-id mme.any.acc.conversion_vision_mme_test_v1.mme_accuracy_v2 \
   --output /tmp/mme-pipeline.json
 sure-eval env setup --pipeline /tmp/mme-pipeline.json --dry-run
 sure-eval env check --pipeline /tmp/mme-pipeline.json

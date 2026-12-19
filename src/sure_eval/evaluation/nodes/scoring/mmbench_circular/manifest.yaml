@@ -1,5 +1,5 @@
 id: scoring/mmbench_circular
-version: v1
+version: v2
 stage: scoring
 language_sensitive: false
 input_schema: vision_samples_predictions_and_groups
@@ -13,6 +13,7 @@ reported_fields:
   - category_scores
   - incomplete_group_ids
   - per_group
+  - truncated_predictions
   - per_sample
 notes:
   - Only complete source groups enter the CircularEval denominator.

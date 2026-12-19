@@ -15,7 +15,7 @@ from sure_eval.evaluation.vision_samples import (
 )
 
 NODE_ID = "scoring/cvbench_accuracy"
-NODE_VERSION = "v1"
+NODE_VERSION = "v2"
 
 
 def score_cvbench_samples(
@@ -55,7 +55,11 @@ def score_cvbench_samples(
             )
         source = _required_metadata(sample, "source")
         task = _required_metadata(sample, "task")
-        result = score_vision_response(sample, prediction.response)
+        result = score_vision_response(
+            sample,
+            prediction.response,
+            finish_reason=prediction.finish_reason,
+        )
         row = {
             "sample_id": sample.sample_id,
             "source": source,
@@ -83,6 +87,7 @@ def score_cvbench_samples(
         "correct": correct,
         "total": len(per_sample),
         "invalid_predictions": sum(row["reason"] == "invalid_answer" for row in per_sample),
+        "truncated_predictions": sum(row["reason"] == "truncated_response" for row in per_sample),
         "source_scores": source_scores,
         "task_scores": task_scores,
         "per_sample": per_sample,

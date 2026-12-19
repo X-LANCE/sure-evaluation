@@ -1,5 +1,5 @@
 id: scoring/mmmu_accuracy
-version: v1
+version: v2
 stage: scoring
 language_sensitive: false
 input_schema: vision_samples_and_predictions
@@ -10,5 +10,7 @@ metrics:
 reported_fields:
   - accuracy
   - subject_scores
+  - domain_scores
   - question_type_scores
+  - truncated_predictions
   - per_sample

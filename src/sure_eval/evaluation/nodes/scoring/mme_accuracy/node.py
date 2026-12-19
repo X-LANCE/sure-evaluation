@@ -14,7 +14,7 @@ from sure_eval.evaluation.vision_samples import (
 )
 
 NODE_ID = "scoring/mme_accuracy"
-NODE_VERSION = "v1"
+NODE_VERSION = "v2"
 
 
 def score_mme_samples(
@@ -45,7 +45,11 @@ def score_mme_samples(
             raise ValueError(f"MME sample {sample.sample_id} is missing metadata.pair_id")
         if not isinstance(category, str) or not category:
             raise ValueError(f"MME sample {sample.sample_id} is missing metadata.category")
-        result = score_vision_response(sample, prediction.response)
+        result = score_vision_response(
+            sample,
+            prediction.response,
+            finish_reason=prediction.finish_reason,
+        )
         row = {
             "sample_id": sample.sample_id,
             "pair_id": pair_id,
@@ -94,6 +98,7 @@ def score_mme_samples(
         "pair_correct": pair_correct,
         "pair_total": pair_total,
         "invalid_predictions": sum(row["reason"] == "invalid_answer" for row in per_sample),
+        "truncated_predictions": sum(row["reason"] == "truncated_response" for row in per_sample),
         "category_scores": category_scores,
         "per_sample": per_sample,
         "per_group": per_group,

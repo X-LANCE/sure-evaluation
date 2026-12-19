@@ -3,8 +3,8 @@ language_sensitive: false
 routes:
   -
     metric: anls
-    pipeline_id: docvqa.any.anls.docvqa_anls_v1
+    pipeline_id: docvqa.any.anls.conversion_vision_docvqa_validation_v1.docvqa_anls_v2
     nodes: [scoring/docvqa_anls]
-    computation_nodes: [scoring/docvqa_anls]
+    computation_nodes: [conversion/vision_docvqa_validation, scoring/docvqa_anls]
     input_contract: vision_samples
     executor: sure_eval.evaluation.tasks.docvqa.pipeline.evaluate_docvqa_files

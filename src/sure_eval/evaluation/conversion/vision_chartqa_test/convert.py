@@ -39,7 +39,11 @@ def convert_chartqa(
         question = _required_string(row, "question", path, row_index)
         answer = _required_string(row, "answer", path, row_index)
         answer_kind, numeric_value = _answer_kind(answer)
-        task_type = "numeric" if answer_kind == "numeric" else "free_form"
+        task_type = {
+            "numeric": "numeric",
+            "yes_no": "yes_no",
+            "text": "free_form",
+        }[answer_kind]
         image_path = store.store(row.get("image"), label=f"{path}:{row_index}:image")
         sample_id = f"chartqa-test-{row_index:04d}"
         chart_type_counts[chart_type] += 1
@@ -73,7 +77,7 @@ def convert_chartqa(
     write_jsonl(output / "samples.jsonl", samples)
     report = {
         "conversion_id": CONVERSION_ID,
-        "version": "v1",
+        "version": "v2",
         "source_dataset": "lmms-lab/ChartQA",
         "config": "default",
         "split": "test",

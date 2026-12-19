@@ -7,8 +7,8 @@ implementation. ACC is the fraction of correct questions. ACC+ is the fraction o
 
 ## Task Scenarios
 
-- `mme/any/acc`: `mme.any.acc.mme_accuracy_v1` (default).
-- `mme/any/acc_plus`: `mme.any.acc_plus.mme_accuracy_v1` (default).
+- `mme/any/acc`: `mme.any.acc.conversion_vision_mme_test_v1.mme_accuracy_v2` (default).
+- `mme/any/acc_plus`: `mme.any.acc_plus.conversion_vision_mme_test_v1.mme_accuracy_v2` (default).
 
 Task guides: [mme](../../../../../../docs/tasks/mme.md).
 
@@ -30,7 +30,7 @@ are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/mme_accuracy`. Version: `v1`.
+Node ID: `scoring/mme_accuracy`. Version: `v2`.
 
 Internal stages: `prediction_alignment` → `vision_answer_extraction` → `single_question_accuracy` → `paired_question_accuracy` → `category_aggregation`.
 

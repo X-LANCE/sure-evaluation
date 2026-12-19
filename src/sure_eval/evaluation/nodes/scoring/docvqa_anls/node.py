@@ -7,10 +7,15 @@ from collections import defaultdict
 from typing import Any, Iterable
 
 from sure_eval.evaluation.core.types import PipelineNodeResult
-from sure_eval.evaluation.vision_samples import VisionPrediction, VisionSample, align_vision_predictions
+from sure_eval.evaluation.vision_samples import (
+    VisionPrediction,
+    VisionSample,
+    align_vision_predictions,
+    is_truncated_finish_reason,
+)
 
 NODE_ID = "scoring/docvqa_anls"
-NODE_VERSION = "v1"
+NODE_VERSION = "v2"
 ANLS_THRESHOLD = 0.5
 
 
@@ -29,9 +34,18 @@ def score_docvqa_samples(
         references = sample.metadata.get("reference_answers")
         if not isinstance(references, list) or not references:
             references = [sample.answer or ""]
+        truncated = is_truncated_finish_reason(prediction.finish_reason)
         pred = _normalize(prediction.response)
         similarities = [_anls(pred, _normalize(str(reference))) for reference in references]
-        score = max(similarities) if similarities else 0.0
+        score = 0.0 if truncated else (max(similarities) if similarities else 0.0)
+        if truncated:
+            reason = "truncated_response"
+        elif score == 1.0:
+            reason = "anls_exact_match"
+        elif score > 0.0:
+            reason = "anls_partial_match"
+        else:
+            reason = "anls_no_match"
         row = {
             "sample_id": sample.sample_id,
             "question_types": sample.metadata.get("question_types", []),
@@ -39,6 +53,7 @@ def score_docvqa_samples(
             "prediction_raw": prediction.response,
             "anls": score,
             "exact": score == 1.0,
+            "reason": reason,
         }
         per_sample.append(row)
         for question_type in sample.metadata.get("question_types", []):
@@ -49,6 +64,8 @@ def score_docvqa_samples(
         "exact_accuracy": sum(row["exact"] for row in per_sample) / len(per_sample),
         "total": len(per_sample),
         "threshold": ANLS_THRESHOLD,
+        "invalid_predictions": 0,
+        "truncated_predictions": sum(row["reason"] == "truncated_response" for row in per_sample),
         "question_type_scores": _scores(question_types),
         "per_sample": per_sample,
     }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any, Iterable
 
@@ -15,7 +16,7 @@ from sure_eval.evaluation.vision_samples import (
 )
 
 NODE_ID = "scoring/chartqa_relaxed"
-NODE_VERSION = "v1"
+NODE_VERSION = "v2"
 RELATIVE_TOLERANCE = Decimal("0.05")
 
 
@@ -33,11 +34,18 @@ def score_chartqa_samples(
         if sample.dataset != "ChartQA":
             raise ValueError(f"ChartQA scorer received dataset {sample.dataset!r}")
         answer_kind = str(sample.metadata.get("answer_kind") or _answer_kind(sample))
+        scoring_sample = (
+            replace(sample, task_type="yes_no")
+            if answer_kind == "yes_no" and sample.task_type != "yes_no"
+            else sample
+        )
         tolerance = RELATIVE_TOLERANCE if answer_kind == "numeric" else Decimal("0")
         result = score_vision_response(
-            sample,
+            scoring_sample,
             prediction.response,
             relative_tolerance=tolerance,
+            percent_mode="percentage_points",
+            finish_reason=prediction.finish_reason,
         )
         row = {
             "sample_id": sample.sample_id,
@@ -66,9 +74,11 @@ def score_chartqa_samples(
         "numeric_tolerance": str(RELATIVE_TOLERANCE),
         "numeric_accuracy": _dimension_accuracy(per_sample, "numeric"),
         "text_accuracy": _dimension_accuracy(per_sample, "text"),
+        "yes_no_accuracy": _dimension_accuracy(per_sample, "yes_no"),
         "source_type_scores": _scores(dimensions["source_type"]),
         "answer_kind_scores": _scores(dimensions["answer_kind"]),
         "invalid_predictions": sum(row["reason"] == "invalid_answer" for row in per_sample),
+        "truncated_predictions": sum(row["reason"] == "truncated_response" for row in per_sample),
         "per_sample": per_sample,
     }
     return PipelineNodeResult(

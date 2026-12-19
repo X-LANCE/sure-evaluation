@@ -10,7 +10,7 @@ Discover and run it through the standard pipeline interface:
 ```bash
 sure-eval metric routes docvqa --language n/a --metric anls --json
 sure-eval metric describe docvqa \
-  --pipeline-id docvqa.any.anls.docvqa_anls_v1 \
+  --pipeline-id docvqa.any.anls.conversion_vision_docvqa_validation_v1.docvqa_anls_v2 \
   --output pipeline.json
 sure-eval metric run --pipeline pipeline.json \
   --samples-jsonl converted/docvqa_validation/samples.jsonl \

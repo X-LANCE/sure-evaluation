@@ -9,8 +9,8 @@ The primary score is source macro accuracy. With the converted 3D profile there 
 
 ## Task Scenarios
 
-- `cvbench_2d/any/accuracy`: `cvbench_2d.any.accuracy.cvbench_accuracy_v1` (default).
-- `cvbench_3d/any/accuracy`: `cvbench_3d.any.accuracy.cvbench_accuracy_v1` (default).
+- `cvbench_2d/any/accuracy`: `cvbench_2d.any.accuracy.conversion_vision_cvbench_2d_v1.cvbench_accuracy_v2` (default).
+- `cvbench_3d/any/accuracy`: `cvbench_3d.any.accuracy.conversion_vision_cvbench_3d_v1.cvbench_accuracy_v2` (default).
 
 Task guides: [cvbench_2d](../../../../../../docs/tasks/cvbench_2d.md), [cvbench_3d](../../../../../../docs/tasks/cvbench_3d.md).
 
@@ -34,7 +34,7 @@ are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/cvbench_accuracy`. Version: `v1`.
+Node ID: `scoring/cvbench_accuracy`. Version: `v2`.
 
 Internal stages: `prediction_alignment` → `vision_answer_extraction` → `overall_accuracy` → `source_aggregation` → `task_aggregation`.
 

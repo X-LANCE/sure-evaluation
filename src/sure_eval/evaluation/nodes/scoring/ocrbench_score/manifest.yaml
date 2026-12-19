@@ -1,5 +1,5 @@
 id: scoring/ocrbench_score
-version: v1
+version: v2
 stage: scoring
 language_sensitive: false
 input_schema: vision_samples_and_predictions
@@ -12,6 +12,7 @@ reported_fields:
   - score_100
   - dataset_scores
   - question_type_scores
+  - truncated_predictions
   - per_sample
 notes:
-  - A sample is correct when a normalized reference answer occurs in the model output.
+  - A sample is correct when a normalized reference answer occurs in the model output; guarded punctuation/whitespace and math-formatting fallbacks handle formatting-only differences.

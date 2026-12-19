@@ -7,13 +7,13 @@ The scoring language selector is `any` (language-independent).
 
 | Metric | Exact pipeline ID |
 | --- | --- |
-| `accuracy` | `mmmu.any.accuracy.mmmu_accuracy_v1` |
+| `accuracy` | `mmmu.any.accuracy.conversion_vision_mmmu_validation_v1.mmmu_accuracy_v2` |
 
 All routes above are defaults for their respective metrics and use
 [`scoring/mmmu_accuracy`](../../src/sure_eval/evaluation/nodes/scoring/mmmu_accuracy/README.md). Scores are fractions in **[0, 1]**;
 higher is better.
 
-Accuracy is correct samples divided by all samples. Reports include subject and question-type accuracy.
+Accuracy is correct samples divided by all samples. Reports include domain, subject, and question-type accuracy.
 
 ## Input Contract
 
@@ -38,7 +38,7 @@ model predictions already available:
 ```bash
 sure-eval metric routes mmmu --language any --metric accuracy --json
 sure-eval metric describe mmmu \
-  --pipeline-id mmmu.any.accuracy.mmmu_accuracy_v1 \
+  --pipeline-id mmmu.any.accuracy.conversion_vision_mmmu_validation_v1.mmmu_accuracy_v2 \
   --output /tmp/mmmu-pipeline.json
 sure-eval env setup --pipeline /tmp/mmmu-pipeline.json --dry-run
 sure-eval env check --pipeline /tmp/mmmu-pipeline.json
@@ -54,7 +54,7 @@ sure-eval metric run --pipeline /tmp/mmmu-pipeline.json \
 and the breakdowns described above. `pipeline_description.json` preserves the
 exact pipeline identity, input roles, and scoring node.
 
-Answer extraction uses local rules. Free-form text uses normalized exact matching against available references; it does not implement semantic judging or arbitrary reasoning extraction.
+Multiple-choice answer extraction uses local rules. Open-ended responses use the MMMU official `parse_open_response` / `eval_open` parser (numeric candidates rounded to two decimals, lowercase substring matching against references, and list-valued reference answers supported); it does not implement semantic judging beyond the official rule.
 
 Multiple-choice responses that identify different candidate answers are
 ambiguous and count as incorrect; listing every option cannot earn credit.

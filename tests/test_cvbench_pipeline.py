@@ -48,7 +48,7 @@ def test_cvbench_2d_uses_source_macro_accuracy(tmp_path) -> None:
     )
     assert report.score == 0.75
     assert report.details["scoring_result"]["accuracy"] == 2 / 3
-    assert report.pipeline_id == "cvbench_2d.any.accuracy.cvbench_accuracy_v1"
+    assert report.pipeline_id == "cvbench_2d.any.accuracy.conversion_vision_cvbench_2d_v1.cvbench_accuracy_v2"
 
 
 def test_cvbench_3d_reports_depth_and_distance(tmp_path) -> None:

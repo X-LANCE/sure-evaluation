@@ -3,11 +3,11 @@
 ## Purpose
 
 Score aligned visual benchmark samples and model responses using this local
-implementation. The score is the fraction of samples for which any normalized reference occurs in the response. Normalization applies Unicode NFKC, case folding, and whitespace collapsing. score_100 is also reported, with source-dataset and question-type breakdowns.
+implementation. The score is the fraction of samples for which any normalized reference occurs in the response. Primary normalization applies Unicode NFKC, case folding, and whitespace collapsing; guarded fallbacks handle punctuation/whitespace differences (thousands separators, markdown, non-operator punctuation) and math/LaTeX spacing for sufficiently long references while preserving operators, math/code characters, decimal points, digit-group separators, and numeric colons. score_100 is also reported, with source-dataset and question-type breakdowns.
 
 ## Task Scenarios
 
-- `ocrbench/any/ocrbench_score`: `ocrbench.any.ocrbench_score.ocrbench_score_v1` (default).
+- `ocrbench/any/ocrbench_score`: `ocrbench.any.ocrbench_score.conversion_vision_ocrbench_test_v1.ocrbench_score_v2` (default).
 
 Task guides: [ocrbench](../../../../../../docs/tasks/ocrbench.md).
 
@@ -29,7 +29,7 @@ are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/ocrbench_score`. Version: `v1`.
+Node ID: `scoring/ocrbench_score`. Version: `v2`.
 
 Internal stages: `prediction_alignment` → `multi_reference_normalization` → `substring_match` → `dataset_aggregation`.
 
@@ -58,6 +58,6 @@ or answer-extraction backend.
 
 ## Limitations
 
-This route implements the local OCRBench v1 substring protocol. The primary score is a fraction, not a raw benchmark point sum; it does not provide an OCRBench v2 scorer.
+This route implements the local OCRBench v1 substring protocol. The primary score is a fraction, not a raw benchmark point sum; it does not provide an OCRBench v2 scorer. Fallback matching is restricted to references with at least three alphanumeric characters, does not remove decimal points, and preserves operators and math/code punctuation, limiting overly loose partial matches.
 
 Shared extraction uses deterministic rules and no semantic or LLM judge.

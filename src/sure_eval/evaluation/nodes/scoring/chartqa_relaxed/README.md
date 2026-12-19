@@ -7,7 +7,7 @@ implementation. Relaxed accuracy is correct samples divided by all samples. Nume
 
 ## Task Scenarios
 
-- `chartqa/any/relaxed_accuracy`: `chartqa.any.relaxed_accuracy.chartqa_relaxed_v1` (default).
+- `chartqa/any/relaxed_accuracy`: `chartqa.any.relaxed_accuracy.conversion_vision_chartqa_test_v2.chartqa_relaxed_v2` (default).
 
 Task guides: [chartqa](../../../../../../docs/tasks/chartqa.md).
 
@@ -18,18 +18,18 @@ Schema: `vision_samples_and_predictions`. File-facing task routes accept
 by unique `sample_id`. Missing, extra, or duplicate prediction IDs are rejected.
 See the [shared contract](../../../../../../docs/contracts/vision_question_answering.md).
 
-Preserve metadata.answer_kind (numeric or text) and metadata.chartqa_type. Numeric samples use task_type=numeric; text and Yes/No samples use free_form.
+Preserve metadata.answer_kind (numeric, yes_no, or text) and metadata.chartqa_type. Numeric samples use task_type=numeric; Yes/No samples use task_type=yes_no; text samples use task_type=free_form. Legacy samples that mark answer_kind=yes_no with task_type=free_form are scored as yes_no.
 
 ## Output
 
 Schema: `chartqa_relaxed_accuracy_report`. The node returns a `PipelineNodeResult`
-with `accuracy`, `accuracy_100`, `numeric_accuracy`, `text_accuracy`, `source_type_scores`, `answer_kind_scores`, `invalid_predictions`, `per_sample`. The task executor selects the primary score for `report.json`.
+with `accuracy`, `accuracy_100`, `numeric_accuracy`, `text_accuracy`, `yes_no_accuracy`, `source_type_scores`, `answer_kind_scores`, `invalid_predictions`, `per_sample`. The task executor selects the primary score for `report.json`.
 Scores are fractions in [0, 1], higher is better; fields ending in `_100`
 are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/chartqa_relaxed`. Version: `v1`.
+Node ID: `scoring/chartqa_relaxed`. Version: `v2`.
 
 Internal stages: `prediction_alignment` → `answer_kind_normalization` → `vision_answer_extraction` → `relaxed_numeric_accuracy` → `text_exact_accuracy` → `metadata_aggregation`.
 
@@ -58,6 +58,6 @@ or answer-extraction backend.
 
 ## Limitations
 
-Numeric extraction uses the last numeric token in the response; request a concise final answer to avoid selecting an unrelated trailing number. Text matching uses local Unicode, case, whitespace, and edge-punctuation normalization. This is not semantic answer judging.
+Numeric extraction prefers boxed values, explicit answer markers, and answer statements on the first or last response line, falling back to the last numeric token; request a concise final answer to reduce ambiguity. Yes/No answers use explicit markers, leading/standalone lines, conclusion phrasing, and a unique yes/no token fallback. Text answers extract a final answer segment (boxed, answer marker, final bold/last line) and then use local Unicode, case, whitespace, and edge-punctuation normalization. This is not semantic answer judging.
 
 Shared extraction uses deterministic rules and no semantic or LLM judge.

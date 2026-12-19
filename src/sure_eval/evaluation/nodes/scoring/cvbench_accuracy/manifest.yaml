@@ -1,5 +1,5 @@
 id: scoring/cvbench_accuracy
-version: v1
+version: v2
 stage: scoring
 language_sensitive: false
 input_schema: vision_samples_and_predictions
@@ -12,6 +12,7 @@ reported_fields:
   - source_macro_accuracy
   - source_scores
   - task_scores
+  - truncated_predictions
   - per_sample
 notes:
   - 2D primary accuracy uses the macro mean of ADE20K and COCO source accuracy.
