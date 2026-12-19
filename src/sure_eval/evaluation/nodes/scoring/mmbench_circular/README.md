@@ -7,7 +7,7 @@ implementation. Circular accuracy is the fraction of complete groups whose round
 
 ## Task Scenarios
 
-- `mmbench/any/circular_accuracy`: `mmbench.any.circular_accuracy.mmbench_circular_v1` (default).
+- `mmbench/any/circular_accuracy`: `mmbench.any.circular_accuracy.conversion_vision_mmbench_en_dev_v2.mmbench_circular_v2` (default).
 
 Task guides: [mmbench](../../../../../../docs/tasks/mmbench.md).
 
@@ -29,7 +29,7 @@ are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/mmbench_circular`. Version: `v1`.
+Node ID: `scoring/mmbench_circular`. Version: `v2`.
 
 Internal stages: `prediction_alignment` → `vision_answer_extraction` → `round_accuracy` → `complete_group_filtering` → `circular_group_accuracy` → `category_aggregation`.
 

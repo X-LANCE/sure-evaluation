@@ -7,7 +7,7 @@ implementation. For each sample, compute 1 - Levenshtein distance / max(predicti
 
 ## Task Scenarios
 
-- `docvqa/any/anls`: `docvqa.any.anls.docvqa_anls_v1` (default).
+- `docvqa/any/anls`: `docvqa.any.anls.conversion_vision_docvqa_validation_v1.docvqa_anls_v2` (default).
 
 Task guides: [docvqa](../../../../../../docs/tasks/docvqa.md).
 
@@ -29,7 +29,7 @@ are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/docvqa_anls`. Version: `v1`.
+Node ID: `scoring/docvqa_anls`. Version: `v2`.
 
 Internal stages: `prediction_alignment` → `multi_reference_normalization` → `normalized_levenshtein` → `thresholding` → `question_type_aggregation`.
 

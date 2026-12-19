@@ -3,10 +3,11 @@ language_sensitive: false
 routes:
   -
     metric: circular_accuracy
-    pipeline_id: mmbench.any.circular_accuracy.mmbench_circular_v1
+    pipeline_id: mmbench.any.circular_accuracy.conversion_vision_mmbench_en_dev_v2.mmbench_circular_v2
     nodes:
       - scoring/mmbench_circular
     computation_nodes:
+      - conversion/vision_mmbench_en_dev
       - scoring/mmbench_circular
     input_contract: vision_samples
     executor: sure_eval.evaluation.tasks.mmbench.pipeline.evaluate_mmbench_files

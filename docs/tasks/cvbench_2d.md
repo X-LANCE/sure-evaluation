@@ -7,7 +7,7 @@ The scoring language selector is `any` (language-independent).
 
 | Metric | Exact pipeline ID |
 | --- | --- |
-| `accuracy` | `cvbench_2d.any.accuracy.cvbench_accuracy_v1` |
+| `accuracy` | `cvbench_2d.any.accuracy.conversion_vision_cvbench_2d_v1.cvbench_accuracy_v2` |
 
 All routes above are defaults for their respective metrics and use
 [`scoring/cvbench_accuracy`](../../src/sure_eval/evaluation/nodes/scoring/cvbench_accuracy/README.md). Scores are fractions in **[0, 1]**;
@@ -38,7 +38,7 @@ model predictions already available:
 ```bash
 sure-eval metric routes cvbench_2d --language any --metric accuracy --json
 sure-eval metric describe cvbench_2d \
-  --pipeline-id cvbench_2d.any.accuracy.cvbench_accuracy_v1 \
+  --pipeline-id cvbench_2d.any.accuracy.conversion_vision_cvbench_2d_v1.cvbench_accuracy_v2 \
   --output /tmp/cvbench_2d-pipeline.json
 sure-eval env setup --pipeline /tmp/cvbench_2d-pipeline.json --dry-run
 sure-eval env check --pipeline /tmp/cvbench_2d-pipeline.json

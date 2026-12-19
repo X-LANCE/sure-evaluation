@@ -97,12 +97,18 @@ The concrete scoring routes currently available are:
 
 | Dataset | CLI task | Metric | Pipeline ID |
 | --- | --- | --- | --- |
-| MME `test` | `mme` | `acc`, `acc_plus` | `mme.any.acc.mme_accuracy_v1`, `mme.any.acc_plus.mme_accuracy_v1` |
-| MMBench `en/dev` | `mmbench` | `circular_accuracy` | `mmbench.any.circular_accuracy.mmbench_circular_v1` |
-| MMMU `validation` | `mmmu` | `accuracy` | `mmmu.any.accuracy.mmmu_accuracy_v1` |
-| MathVista `testmini` | `mathvista` | `accuracy` | `mathvista.any.accuracy.mathvista_accuracy_v1` |
-| CV-Bench 2D | `cvbench_2d` | `accuracy` | `cvbench_2d.any.accuracy.cvbench_accuracy_v1` |
-| CV-Bench 3D | `cvbench_3d` | `accuracy` | `cvbench_3d.any.accuracy.cvbench_accuracy_v1` |
-| OCRBench `test` | `ocrbench` | `ocrbench_score` | `ocrbench.any.ocrbench_score.ocrbench_score_v1` |
-| DocVQA `DocVQA/validation` | `docvqa` | `anls` | `docvqa.any.anls.docvqa_anls_v1` |
-| ChartQA `test` | `chartqa` | `relaxed_accuracy` | `chartqa.any.relaxed_accuracy.chartqa_relaxed_v1` |
+| MME `test` | `mme` | `acc`, `acc_plus` | `mme.any.acc.conversion_vision_mme_test_v1.mme_accuracy_v2`, `mme.any.acc_plus.conversion_vision_mme_test_v1.mme_accuracy_v2` |
+| MMBench `en/dev` | `mmbench` | `circular_accuracy` | `mmbench.any.circular_accuracy.conversion_vision_mmbench_en_dev_v2.mmbench_circular_v2` |
+| MMMU `validation` | `mmmu` | `accuracy` | `mmmu.any.accuracy.conversion_vision_mmmu_validation_v1.mmmu_accuracy_v2` |
+| MathVista `testmini` | `mathvista` | `accuracy` | `mathvista.any.accuracy.conversion_vision_mathvista_testmini_v1.mathvista_accuracy_v2` |
+| CV-Bench 2D | `cvbench_2d` | `accuracy` | `cvbench_2d.any.accuracy.conversion_vision_cvbench_2d_v1.cvbench_accuracy_v2` |
+| CV-Bench 3D | `cvbench_3d` | `accuracy` | `cvbench_3d.any.accuracy.conversion_vision_cvbench_3d_v1.cvbench_accuracy_v2` |
+| OCRBench `test` | `ocrbench` | `ocrbench_score` | `ocrbench.any.ocrbench_score.conversion_vision_ocrbench_test_v1.ocrbench_score_v2` |
+| DocVQA `DocVQA/validation` | `docvqa` | `anls` | `docvqa.any.anls.conversion_vision_docvqa_validation_v1.docvqa_anls_v2` |
+| ChartQA `test` | `chartqa` | `relaxed_accuracy` | `chartqa.any.relaxed_accuracy.conversion_vision_chartqa_test_v2.chartqa_relaxed_v2` |
+
+## Visual Scoring Runtime Contract
+
+- Pipeline IDs include both the conversion component version and the scoring-node version; bump node manifest versions when scoring behavior changes and conversion manifest versions when converted output changes.
+- A prediction with truncated `finish_reason` (`length`, `max_tokens`, `max_new_tokens`, `token_limit`, `truncated`) is counted as incorrect with reason `truncated_response` and reported in `truncated_predictions`.
+- Reports include `details.profile_validation` with the canonical profile id, completeness flag, expected/actual counts, and issues. CLI runs accept `--require-complete-profile` to reject partial benchmark manifests.

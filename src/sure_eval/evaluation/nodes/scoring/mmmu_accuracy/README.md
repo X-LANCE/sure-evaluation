@@ -3,11 +3,11 @@
 ## Purpose
 
 Score aligned visual benchmark samples and model responses using this local
-implementation. Accuracy is correct samples divided by all samples. Reports include subject and question-type accuracy.
+implementation. Accuracy is correct samples divided by all samples. Reports include domain, subject, and question-type accuracy.
 
 ## Task Scenarios
 
-- `mmmu/any/accuracy`: `mmmu.any.accuracy.mmmu_accuracy_v1` (default).
+- `mmmu/any/accuracy`: `mmmu.any.accuracy.conversion_vision_mmmu_validation_v1.mmmu_accuracy_v2` (default).
 
 Task guides: [mmmu](../../../../../../docs/tasks/mmmu.md).
 
@@ -23,15 +23,15 @@ Samples retain ordered images and metadata.subject. Multiple-choice samples need
 ## Output
 
 Schema: `mmmu_accuracy_report`. The node returns a `PipelineNodeResult`
-with `accuracy`, `subject_scores`, `question_type_scores`, `per_sample`. The task executor selects the primary score for `report.json`.
+with `accuracy`, `domain_scores`, `subject_scores`, `question_type_scores`, `open_answer_policy`, `invalid_predictions`, `per_sample`. The task executor selects the primary score for `report.json`.
 Scores are fractions in [0, 1], higher is better; fields ending in `_100`
 are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/mmmu_accuracy`. Version: `v1`.
+Node ID: `scoring/mmmu_accuracy`. Version: `v2`.
 
-Internal stages: `prediction_alignment` → `vision_answer_extraction` → `overall_accuracy` → `subject_aggregation` → `question_type_aggregation`.
+Internal stages: `prediction_alignment` → `vision_answer_extraction` → `overall_accuracy` → `subject_aggregation` → `domain_aggregation` → `question_type_aggregation`.
 
 Scorers using the shared multiple-choice extractor reject ambiguous answers,
 even when one candidate matches the reference. Equivalent duplicate option
@@ -58,6 +58,6 @@ or answer-extraction backend.
 
 ## Limitations
 
-Answer extraction uses local rules. Free-form text uses normalized exact matching against available references; it does not implement semantic judging or arbitrary reasoning extraction.
+Multiple-choice answer extraction uses local rules. Open-ended responses use the MMMU official `parse_open_response` / `eval_open` parser (numeric candidates rounded to two decimals, lowercase substring matching against references, list-valued references supported); it does not implement semantic judging beyond the official rule.
 
 Shared extraction uses deterministic rules and no semantic or LLM judge.

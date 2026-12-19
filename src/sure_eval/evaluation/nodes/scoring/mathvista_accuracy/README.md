@@ -7,7 +7,7 @@ implementation. Accuracy is correct samples divided by all samples. Integer answ
 
 ## Task Scenarios
 
-- `mathvista/any/accuracy`: `mathvista.any.accuracy.mathvista_accuracy_v1` (default).
+- `mathvista/any/accuracy`: `mathvista.any.accuracy.conversion_vision_mathvista_testmini_v1.mathvista_accuracy_v2` (default).
 
 Task guides: [mathvista](../../../../../../docs/tasks/mathvista.md).
 
@@ -29,7 +29,7 @@ are scaled to [0, 100].
 
 ## Versioned Computation
 
-Node ID: `scoring/mathvista_accuracy`. Version: `v1`.
+Node ID: `scoring/mathvista_accuracy`. Version: `v2`.
 
 Internal stages: `prediction_alignment` → `answer_type_normalization` → `vision_answer_extraction` → `accuracy` → `metadata_breakdowns`.
 

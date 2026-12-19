@@ -7,7 +7,7 @@ The scoring language selector is `any` (language-independent).
 
 | Metric | Exact pipeline ID |
 | --- | --- |
-| `anls` | `docvqa.any.anls.docvqa_anls_v1` |
+| `anls` | `docvqa.any.anls.conversion_vision_docvqa_validation_v1.docvqa_anls_v2` |
 
 All routes above are defaults for their respective metrics and use
 [`scoring/docvqa_anls`](../../src/sure_eval/evaluation/nodes/scoring/docvqa_anls/README.md). Scores are fractions in **[0, 1]**;
@@ -38,7 +38,7 @@ model predictions already available:
 ```bash
 sure-eval metric routes docvqa --language any --metric anls --json
 sure-eval metric describe docvqa \
-  --pipeline-id docvqa.any.anls.docvqa_anls_v1 \
+  --pipeline-id docvqa.any.anls.conversion_vision_docvqa_validation_v1.docvqa_anls_v2 \
   --output /tmp/docvqa-pipeline.json
 sure-eval env setup --pipeline /tmp/docvqa-pipeline.json --dry-run
 sure-eval env check --pipeline /tmp/docvqa-pipeline.json

@@ -47,6 +47,9 @@ ENVIRONMENT_NOTE = (
 )
 
 AUDIO_SAMPLE_TASKS = {"tts", "vc", "se", "speech_enhancement", "tse", "tta", "rir"}
+VISION_TASKS = {
+    "mme", "mmbench", "mmmu", "mathvista", "ocrbench", "docvqa", "chartqa", "cvbench_2d", "cvbench_3d"
+}
 SE_TASKS = {"se", "speech_enhancement"}
 SE_DEFAULT_METRICS = ("si-sdr", "stoi", "pesq", "dnsmos", "wv-mos", "utmos")
 SV_DEFAULT_METRICS = ("eer", "min_dcf")
@@ -427,6 +430,7 @@ def run_pipeline_spec(
     timing_jsonl: str | None = None,
     device: str = "cuda",
     cache_dir: str | None = None,
+    require_complete_profile: bool = False,
 ) -> dict[str, Any]:
     """Validate a pipeline spec and execute it through ``scripts.run_task``."""
 
@@ -467,6 +471,8 @@ def run_pipeline_spec(
         "sessions_file": sessions_file,
         "timing_jsonl": timing_jsonl,
     }
+    if task in VISION_TASKS and require_complete_profile:
+        cli_values["require_complete_profile"] = True
     if task != "doa":
         for key in (
             "dimension",
@@ -512,6 +518,13 @@ def run_pipeline_spec(
         "environment_note": ENVIRONMENT_NOTE,
         "node_config_paths": _node_config_paths(pipeline),
     }
+    profile_validation = report.details.get("profile_validation")
+    if isinstance(profile_validation, dict):
+        summary["profile_complete"] = bool(profile_validation.get("complete"))
+        if not profile_validation.get("complete"):
+            issues = list(profile_validation.get("issues") or ())
+            summary["profile_issues"] = issues
+            summary["warning"] = "Incomplete benchmark profile: " + "; ".join(issues)
     if task == "full_duplex":
         selected_result = report.details["results"][report.metric]
         sample_count = selected_result["sample_count"]

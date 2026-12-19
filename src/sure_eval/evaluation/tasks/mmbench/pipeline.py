@@ -11,8 +11,10 @@ from sure_eval.evaluation.nodes.scoring.mmbench_circular import score_mmbench_sa
 from sure_eval.evaluation.pipeline_identity import (
     build_atomic_pipeline_id,
     component_trace_ids,
+    conversion_component,
     node_component,
 )
+from sure_eval.evaluation.vision_profiles import validate_vision_profile
 from sure_eval.evaluation.vision_samples import (
     read_vision_predictions_jsonl,
     read_vision_samples_jsonl,
@@ -35,6 +37,7 @@ def evaluate_mmbench_files(
     predictions_jsonl: str,
     groups_jsonl: str,
     metric: str = "circular_accuracy",
+    require_complete_profile: bool = False,
 ) -> EvaluationReport:
     normalized_metric = metric.strip().lower()
     if normalized_metric != "circular_accuracy":
@@ -48,11 +51,17 @@ def evaluate_mmbench_files(
     )
     _CONTRACT.validate(input_files)
     samples = read_vision_samples_jsonl(samples_jsonl)
-    predictions = read_vision_predictions_jsonl(predictions_jsonl)
     groups = _read_objects(groups_jsonl, "MMBench groups")
+    profile_validation = validate_vision_profile("mmbench", samples, groups=groups)
+    if require_complete_profile and not profile_validation["complete"]:
+        raise ValueError(f"Incomplete MMBench profile: {profile_validation['issues']}")
+    predictions = read_vision_predictions_jsonl(predictions_jsonl)
     scoring_result = score_mmbench_samples(samples, predictions, groups)
     details = scoring_result.details
-    components = (node_component(_NODE),)
+    components = (
+        conversion_component("vision_mmbench_en_dev"),
+        node_component(_NODE),
+    )
     pipeline_id = build_atomic_pipeline_id("mmbench", "any", normalized_metric, components)
     return EvaluationReport(
         task="MMBench",
@@ -69,6 +78,7 @@ def evaluate_mmbench_files(
             "scoring_result": details,
             "input_contract": _CONTRACT.as_dict(),
             "input_files": input_files.as_dict(),
+            "profile_validation": profile_validation,
         },
     )
 

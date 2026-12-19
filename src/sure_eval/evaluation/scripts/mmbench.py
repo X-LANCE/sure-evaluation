@@ -41,6 +41,7 @@ def run(
     groups_jsonl: str,
     output_dir: str,
     metric: str = "circular_accuracy",
+    require_complete_profile: bool = False,
     pipeline_id: str | None = None,
 ):
     if not output_dir:
@@ -68,6 +69,7 @@ def run(
         predictions_jsonl=predictions_jsonl,
         groups_jsonl=groups_jsonl,
         metric=route["metric"],
+        require_complete_profile=require_complete_profile,
     )
     return write_route_run_outputs(report=report, description=description, output_dir=output_dir)
 

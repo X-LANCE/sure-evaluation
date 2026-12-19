@@ -3,8 +3,8 @@ language_sensitive: false
 routes:
   -
     metric: accuracy
-    pipeline_id: mathvista.any.accuracy.mathvista_accuracy_v1
+    pipeline_id: mathvista.any.accuracy.conversion_vision_mathvista_testmini_v1.mathvista_accuracy_v2
     nodes: [scoring/mathvista_accuracy]
-    computation_nodes: [scoring/mathvista_accuracy]
+    computation_nodes: [conversion/vision_mathvista_testmini, scoring/mathvista_accuracy]
     input_contract: vision_samples
     executor: sure_eval.evaluation.tasks.mathvista.pipeline.evaluate_mathvista_files

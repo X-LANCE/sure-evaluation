@@ -7,7 +7,7 @@ The scoring language selector is `any` (language-independent).
 
 | Metric | Exact pipeline ID |
 | --- | --- |
-| `accuracy` | `mathvista.any.accuracy.mathvista_accuracy_v1` |
+| `accuracy` | `mathvista.any.accuracy.conversion_vision_mathvista_testmini_v1.mathvista_accuracy_v2` |
 
 All routes above are defaults for their respective metrics and use
 [`scoring/mathvista_accuracy`](../../src/sure_eval/evaluation/nodes/scoring/mathvista_accuracy/README.md). Scores are fractions in **[0, 1]**;
@@ -38,7 +38,7 @@ model predictions already available:
 ```bash
 sure-eval metric routes mathvista --language any --metric accuracy --json
 sure-eval metric describe mathvista \
-  --pipeline-id mathvista.any.accuracy.mathvista_accuracy_v1 \
+  --pipeline-id mathvista.any.accuracy.conversion_vision_mathvista_testmini_v1.mathvista_accuracy_v2 \
   --output /tmp/mathvista-pipeline.json
 sure-eval env setup --pipeline /tmp/mathvista-pipeline.json --dry-run
 sure-eval env check --pipeline /tmp/mathvista-pipeline.json

@@ -1,5 +1,5 @@
 id: scoring/mme_accuracy
-version: v1
+version: v2
 stage: scoring
 language_sensitive: false
 input_schema: vision_samples_and_predictions
@@ -12,6 +12,7 @@ reported_fields:
   - acc
   - acc_plus
   - category_scores
+  - truncated_predictions
   - per_sample
   - per_group
 notes:

@@ -3,8 +3,8 @@ language_sensitive: false
 routes:
   -
     metric: accuracy
-    pipeline_id: cvbench_3d.any.accuracy.cvbench_accuracy_v1
+    pipeline_id: cvbench_3d.any.accuracy.conversion_vision_cvbench_3d_v1.cvbench_accuracy_v2
     nodes: [scoring/cvbench_accuracy]
-    computation_nodes: [scoring/cvbench_accuracy]
+    computation_nodes: [conversion/vision_cvbench_3d, scoring/cvbench_accuracy]
     input_contract: vision_samples
     executor: sure_eval.evaluation.tasks.cvbench_3d.pipeline.evaluate_cvbench_3d_files

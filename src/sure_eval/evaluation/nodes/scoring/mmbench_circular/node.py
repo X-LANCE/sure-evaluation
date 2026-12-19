@@ -14,7 +14,7 @@ from sure_eval.evaluation.vision_samples import (
 )
 
 NODE_ID = "scoring/mmbench_circular"
-NODE_VERSION = "v1"
+NODE_VERSION = "v2"
 
 
 def score_mmbench_samples(
@@ -42,7 +42,11 @@ def score_mmbench_samples(
                 f"MMBench sample {sample.sample_id} must be multiple_choice, "
                 f"got {sample.task_type!r}"
             )
-        result = score_vision_response(sample, prediction.response)
+        result = score_vision_response(
+            sample,
+            prediction.response,
+            finish_reason=prediction.finish_reason,
+        )
         row = {
             "sample_id": sample.sample_id,
             "base_id": sample.metadata.get("base_id"),
@@ -109,6 +113,7 @@ def score_mmbench_samples(
         "incomplete_group_count": len(incomplete_group_ids),
         "incomplete_group_ids": incomplete_group_ids,
         "invalid_predictions": sum(row["reason"] == "invalid_answer" for row in by_sample.values()),
+        "truncated_predictions": sum(row["reason"] == "truncated_response" for row in by_sample.values()),
         "category_scores": category_scores,
         "per_group": per_group,
         "per_sample": list(by_sample.values()),

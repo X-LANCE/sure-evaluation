@@ -3,8 +3,8 @@ language_sensitive: false
 routes:
   -
     metric: relaxed_accuracy
-    pipeline_id: chartqa.any.relaxed_accuracy.chartqa_relaxed_v1
+    pipeline_id: chartqa.any.relaxed_accuracy.conversion_vision_chartqa_test_v2.chartqa_relaxed_v2
     nodes: [scoring/chartqa_relaxed]
-    computation_nodes: [scoring/chartqa_relaxed]
+    computation_nodes: [conversion/vision_chartqa_test, scoring/chartqa_relaxed]
     input_contract: vision_samples
     executor: sure_eval.evaluation.tasks.chartqa.pipeline.evaluate_chartqa_files

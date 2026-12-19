@@ -20,6 +20,15 @@ class VisionSampleJsonlError(ValueError):
 
 
 VISION_TASK_TYPES = frozenset({"yes_no", "multiple_choice", "free_form", "numeric"})
+TRUNCATED_FINISH_REASONS = frozenset(
+    {"length", "max_tokens", "max_new_tokens", "token_limit", "truncated"}
+)
+
+
+def is_truncated_finish_reason(finish_reason: str | None) -> bool:
+    """Return whether a prediction finish reason indicates a truncated response."""
+
+    return str(finish_reason or "").strip().casefold() in TRUNCATED_FINISH_REASONS
 
 
 @dataclass(frozen=True)
