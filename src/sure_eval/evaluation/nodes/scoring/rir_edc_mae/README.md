@@ -30,6 +30,15 @@ cumulative energy curve, normalizes it to 0 dB at the first sample, and
 compares aligned curves over the valid -40 dB range. Channel errors are
 averaged per sample; sample MAE values are averaged equally.
 
+The default remains `v1`. Select `rir.any.rir_edc_mae.rir_edc_mae_v2`
+for `v2` (`rir_edc_mae/v2`).
+Normalize reverse cumulative energy by max(total energy, 1e-12), then clamp
+the ratio at 1e-12 before conversion to dB. Retain the reference floor of
+−40 dB.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the optional audio loader. It has no

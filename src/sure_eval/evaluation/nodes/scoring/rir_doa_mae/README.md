@@ -33,6 +33,15 @@ each `chN` relative to `ch0` within +/-1 ms. It converts delay to angle
 with `asin(clamp(delay * sound_speed / pair_spacing, -1, 1))`, using
 `N * microphone_spacing_m` by default and 343 m/s unless specified.
 
+The default remains `v1`. Select `rir.any.rir_doa_mae.rir_doa_mae_v2`
+for `v2` (`rir_doa_mae/v2`).
+Use v2 ITD with per-lag overlap normalization. Positive lag means the other
+channel follows channel 0. Project each signed lag to degrees with the
+existing clipped arcsine and pair spacing.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the optional audio loader. It has no

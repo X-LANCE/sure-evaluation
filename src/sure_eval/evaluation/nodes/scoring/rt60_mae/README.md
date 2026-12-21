@@ -32,6 +32,15 @@ If that interval is unavailable, it tries -5 to -25 dB. The fit slope is
 extrapolated to 60 dB; predicted and reference RT60 values are compared per
 channel before aggregation.
 
+The default remains `v1`. Select `rir.any.rt60_mae.rt60_mae_v2`
+for `v2` (`rt60_mae/v2`).
+Fit only points within −5 to −35 dB, excluding the first sample below the
+range. Fall back to −5 to −25 dB if the complete T30 range is unavailable
+or unfit. Extrapolate −60/slope in seconds.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the optional audio loader. It has no

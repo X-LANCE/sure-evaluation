@@ -32,6 +32,16 @@ within +/-256 samples. It maximizes the absolute summed cross-correlation,
 then reports `10 * log10(max(1 - cosine_sq, 1e-20))`. The reference and
 prediction energies normalize `cosine_sq`, making the result scale invariant.
 
+The default remains `v1`. Select `rir.any.rir_npm.rir_npm_v2`
+for `v2` (`rir_npm/v2`).
+Use all samples of both files with zero extension outside their overlap.
+Search one shared lag up to 256 samples either way. Positive lag means the
+prediction is delayed. Normalize by both full energies, including unmatched
+tails.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the package's optional audio loader.

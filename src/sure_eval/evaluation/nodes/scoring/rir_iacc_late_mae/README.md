@@ -32,6 +32,14 @@ the late binaural RIR window.
 - Measures the tail after the ch0 direct peak plus 80 ms, using an absolute
   normalized cross-correlation search within +/-1 ms.
 
+The default remains `v1`. Select `rir.any.rir_iacc_late_mae.rir_iacc_late_mae_v2`
+for `v2` (`rir_iacc_late_mae/v2`).
+Center and normalize each lag on its overlap from 80 ms after the channel 0
+peak to the end. Take the maximum absolute coefficient within ±1 ms.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 - Runtime `in_process`; NumPy and the optional audio loader only.

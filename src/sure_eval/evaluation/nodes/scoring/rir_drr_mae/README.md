@@ -31,6 +31,15 @@ its strongest impulse. It divides energy from the strongest impulse through
 the following 2.5 ms by later energy, converts the ratio with `10*log10`,
 and compares prediction with reference.
 
+The default remains `v1`. Select `rir.any.rir_drr_mae.rir_drr_mae_v2`
+for `v2` (`rir_drr_mae/v2`).
+Include both endpoints of the direct window from 2.5 ms before to 2.5 ms
+after the strongest impulse. Divide by energy strictly after that window
+before conversion to dB.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the optional audio loader. It has no

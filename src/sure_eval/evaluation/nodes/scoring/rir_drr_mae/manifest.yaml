@@ -1,12 +1,18 @@
 id: scoring/rir_drr_mae
 version: v1
+supported_versions: [v1, v2]
 stage: scoring
 language_sensitive: false
 input_schema: rir_samples_jsonl
 output_schema: rir_drr_mae_score
 implementation: sure_eval.evaluation.tasks.rir.metrics.rir_drr_mae
 metric: rir_drr_mae
+versioned_implementations:
+  v1: sure_eval.evaluation.tasks.rir.metrics.rir_drr_mae
+  v2: sure_eval.evaluation.tasks.rir.metrics_v2.rir_drr_mae
 backend: numpy-rir
 internal_stages: [audio_load, direct_late_window, drr_compute, mean_aggregation]
 used_by: [RIR spatial room acoustics]
 notes: [Lower is better. Unit is dB.]
+versioned_stages:
+  v2: [symmetric_direct_window]

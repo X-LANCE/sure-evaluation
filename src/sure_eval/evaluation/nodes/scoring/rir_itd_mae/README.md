@@ -31,6 +31,15 @@ normalized broadband cross-correlation lag within +/-1 ms for each pair.
 The lag is converted to milliseconds before comparing prediction and
 reference.
 
+The default remains `v1`. Select `rir.any.rir_itd_mae.rir_itd_mae_v2`
+for `v2` (`rir_itd_mae/v2`).
+Center and normalize each lag on its overlap within ±1 ms. Positive lag
+means the other channel follows channel 0. Compare signed delays in
+milliseconds.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the optional audio loader. It has no

@@ -178,30 +178,35 @@ def _mean(values: list[float]) -> float:
 
 
 def rir_npm(samples: list[RIRSample]) -> MetricResult:
-    """Compute Rec-BIR's scale/lag-invariant normalized projection misalignment."""
+    """Score on the original truncated support."""
+    return _npm(samples, union=False)
+
+
+def _npm(samples: list[RIRSample], *, union: bool) -> MetricResult:
     values = []
     per_sample = []
     for sample in samples:
-        prediction, reference, _ = _pair(sample)
+        prediction, reference, _ = _load_pair(sample) if union else _pair(sample)
         reference_energy = float(np.sum(reference * reference))
         prediction_energy = float(np.sum(prediction * prediction))
         if reference_energy <= _EPSILON or prediction_energy <= _EPSILON:
             raise ValueError(f"NPM requires nonzero RIR energy for {sample.sample_id}")
-        max_lag = min(256, prediction.shape[0] - 1, reference.shape[0] - 1)
+        # Lag is positive when the prediction is delayed. Zero padding outside
+        # the overlap retains the energy of both tails on the v2 route.
+        min_lag = -min(256, reference.shape[0] - 1)
+        max_lag = min(256, prediction.shape[0] - 1)
         fft_length = reference.shape[0] + prediction.shape[0] - 1
         correlation = np.zeros(fft_length, dtype="float64")
         for channel in range(reference.shape[1]):
             reference_fft = np.fft.rfft(reference[:, channel], fft_length)
             prediction_fft = np.fft.rfft(prediction[:, channel], fft_length)
             full = np.fft.irfft(reference_fft * np.conj(prediction_fft), fft_length)
-            correlation += np.concatenate((full[-(prediction.shape[0] - 1) :], full[: reference.shape[0]]))
-        center = reference.shape[0] - 1
-        # The legacy loop indexes negative lags first; reverse the standard
-        # correlation slice to preserve both scores and reported lag signs.
-        lag_values = correlation[center - max_lag : center + max_lag + 1][::-1]
+            correlation += np.concatenate((full[reference.shape[0]:], full[:reference.shape[0]]))
+        center = prediction.shape[0] - 1
+        lag_values = correlation[center - max_lag : center - min_lag + 1][::-1]
         best_index = int(np.argmax(np.abs(lag_values)))
         correlation_max = float(abs(lag_values[best_index]))
-        best_lag = int(best_index - max_lag)
+        best_lag = int(best_index + min_lag)
         cosine_sq = min(1.0, correlation_max * correlation_max / (reference_energy * prediction_energy))
         score = float(10.0 * np.log10(max(1.0 - cosine_sq, 1e-20)))
         values.append(score)
@@ -212,6 +217,7 @@ def rir_npm(samples: list[RIRSample]) -> MetricResult:
             "prediction_energy": prediction_energy,
             "best_lag_samples": best_lag,
             "projection_cosine_sq": cosine_sq,
+            **({"alignment_support": "union"} if union else {}),
             "unit": "dB",
         })
     return MetricResult(
@@ -329,6 +335,10 @@ def rt30_mae(samples: list[RIRSample]) -> MetricResult:
 
 
 def rt60_mae(samples: list[RIRSample]) -> MetricResult:
+    return _rt60_mae(samples, estimator=_rt60)
+
+
+def _rt60_mae(samples: list[RIRSample], *, estimator) -> MetricResult:
     values = []
     per_sample = []
     for sample in samples:
@@ -339,8 +349,8 @@ def rt60_mae(samples: list[RIRSample]) -> MetricResult:
         channel_rows = []
         for channel in range(prediction.shape[1]):
             predicted, target = _acoustic_pair(prediction[:, channel], reference[:, channel], rate)
-            pred = _rt60(predicted, rate)
-            ref = _rt60(target, rate)
+            pred = estimator(predicted, rate)
+            ref = estimator(target, rate)
             if not (np.isfinite(pred) and np.isfinite(ref)):
                 raise ValueError(f"RT60 could not be estimated for {sample.sample_id}, channel {channel}")
             errors.append(abs(pred - ref))
@@ -364,11 +374,14 @@ def rt60_mae(samples: list[RIRSample]) -> MetricResult:
     )
 
 
-def _edc_curve_stats(prediction: np.ndarray, reference: np.ndarray, floor_db: float = -40.0) -> tuple[float, float, float, int]:
-    def curve(signal: np.ndarray) -> np.ndarray:
-        energy = np.cumsum((signal**2)[::-1])[::-1]
-        return 10.0 * np.log10(energy / (energy[0] + _EPSILON) + _EPSILON)
+def _edc_curve(signal: np.ndarray) -> np.ndarray:
+    energy = np.cumsum((signal**2)[::-1])[::-1]
+    return 10.0 * np.log10(energy / (energy[0] + _EPSILON) + _EPSILON)
 
+
+def _edc_curve_stats(
+    prediction: np.ndarray, reference: np.ndarray, floor_db: float = -40.0, *, curve=_edc_curve
+) -> tuple[float, float, float, int]:
     predicted = curve(np.asarray(prediction, dtype="float64"))
     target = curve(np.asarray(reference, dtype="float64"))
     length = min(predicted.size, target.size)
@@ -392,6 +405,10 @@ def _edc_curve_stats(prediction: np.ndarray, reference: np.ndarray, floor_db: fl
 
 
 def rir_edc_mae(samples: list[RIRSample]) -> MetricResult:
+    return _edc_mae(samples, curve=_edc_curve)
+
+
+def _edc_mae(samples: list[RIRSample], *, curve) -> MetricResult:
     values = []
     per_sample = []
     rmses = []
@@ -402,7 +419,7 @@ def rir_edc_mae(samples: list[RIRSample]) -> MetricResult:
         channel_rows = []
         for channel in range(prediction.shape[1]):
             predicted, target = _acoustic_pair(prediction[:, channel], reference[:, channel], rate)
-            mae, rmse, correlation, valid_points = _edc_curve_stats(predicted, target)
+            mae, rmse, correlation, valid_points = _edc_curve_stats(predicted, target, curve=curve)
             if not np.isfinite(mae):
                 raise ValueError(f"EDC could not be estimated for {sample.sample_id}, channel {channel}")
             channel_errors.append(mae)
@@ -448,7 +465,7 @@ def _early_late(signal: np.ndarray, rate: int, window_ms: float) -> tuple[float,
     return early, late
 
 
-def _clarity_mae(samples: list[RIRSample], window_ms: float) -> MetricResult:
+def _clarity_mae(samples: list[RIRSample], window_ms: float, *, energies=_early_late) -> MetricResult:
     values = []
     per_sample = []
     for sample in samples:
@@ -457,8 +474,8 @@ def _clarity_mae(samples: list[RIRSample], window_ms: float) -> MetricResult:
         channel_rows = []
         for channel in range(prediction.shape[1]):
             predicted, target = _acoustic_pair(prediction[:, channel], reference[:, channel], rate)
-            pred_early, pred_late = _early_late(predicted, rate, window_ms)
-            ref_early, ref_late = _early_late(target, rate, window_ms)
+            pred_early, pred_late = energies(predicted, rate, window_ms)
+            ref_early, ref_late = energies(target, rate, window_ms)
             if not np.isfinite(pred_early + pred_late + ref_early + ref_late):
                 raise ValueError(f"C{int(window_ms)} could not be estimated for {sample.sample_id}, channel {channel}")
             prediction_value = 10.0 * np.log10(pred_early / pred_late)
@@ -476,6 +493,10 @@ def _clarity_mae(samples: list[RIRSample], window_ms: float) -> MetricResult:
 
 
 def rir_drr_mae(samples: list[RIRSample]) -> MetricResult:
+    return _drr_mae(samples, energies=_early_late)
+
+
+def _drr_mae(samples: list[RIRSample], *, energies) -> MetricResult:
     values = []
     rows = []
     for sample in samples:
@@ -484,8 +505,8 @@ def rir_drr_mae(samples: list[RIRSample]) -> MetricResult:
         channel_rows = []
         for channel in range(prediction.shape[1]):
             predicted, target = _acoustic_pair(prediction[:, channel], reference[:, channel], rate)
-            pred_early, pred_late = _early_late(predicted, rate, 2.5)
-            ref_early, ref_late = _early_late(target, rate, 2.5)
+            pred_early, pred_late = energies(predicted, rate, 2.5)
+            ref_early, ref_late = energies(target, rate, 2.5)
             if not np.isfinite(pred_early + pred_late + ref_early + ref_late):
                 raise ValueError(f"DRR could not be estimated for {sample.sample_id}, channel {channel}")
             pred_drr = 10.0 * np.log10(pred_early / pred_late)
@@ -536,7 +557,7 @@ def _cross_correlation(
     return lags[mask], correlation[mask] / denominator
 
 
-def _iacc(signal: np.ndarray, sample_rate: int, window: str = "full") -> float:
+def _iacc(signal: np.ndarray, sample_rate: int, window: str = "full", *, correlate=_cross_correlation) -> float:
     left, right = signal[:, 0], signal[:, 1]
     length = min(left.size, right.size)
     if length < 2:
@@ -549,25 +570,25 @@ def _iacc(signal: np.ndarray, sample_rate: int, window: str = "full") -> float:
         left, right = left[anchor:early_end], right[anchor:early_end]
     elif window == "late":
         left, right = left[early_end:], right[early_end:]
-    _, correlation = _cross_correlation(left, right, sample_rate)
+    _, correlation = correlate(left, right, sample_rate)
     return float(np.max(np.abs(correlation))) if correlation.size else float("nan")
 
 
-def _itd(signal: np.ndarray, sample_rate: int) -> float:
+def _itd(signal: np.ndarray, sample_rate: int, *, correlate=_cross_correlation) -> float:
     left, right = signal[:, 0], signal[:, 1]
-    lags, correlation = _cross_correlation(left, right, sample_rate)
+    lags, correlation = correlate(left, right, sample_rate)
     if not correlation.size or not np.any(np.abs(correlation) > _EPSILON):
         raise ValueError("ITD could not be estimated from the selected correlation window")
     return float(lags[int(np.argmax(np.abs(correlation)))]) / sample_rate
 
 
-def _rir_iacc_mae(samples: list[RIRSample], window: str, metric_name: str) -> MetricResult:
+def _rir_iacc_mae(samples: list[RIRSample], window: str, metric_name: str, *, correlate=_cross_correlation) -> MetricResult:
     values = []
     rows = []
     for sample in samples:
         prediction, reference, rate = _binaural_pair(sample)
-        prediction_iacc = _iacc(prediction, rate, window)
-        reference_iacc = _iacc(reference, rate, window)
+        prediction_iacc = _iacc(prediction, rate, window, correlate=correlate)
+        reference_iacc = _iacc(reference, rate, window, correlate=correlate)
         if not (np.isfinite(prediction_iacc) and np.isfinite(reference_iacc)):
             raise ValueError(f"IACC {window} could not be estimated for {sample.sample_id}")
         score = float(abs(prediction_iacc - reference_iacc))
@@ -605,6 +626,10 @@ def rir_iacc_mae(samples: list[RIRSample]) -> MetricResult:
 
 
 def rir_itd_mae(samples: list[RIRSample]) -> MetricResult:
+    return _itd_mae(samples, correlate=_cross_correlation)
+
+
+def _itd_mae(samples: list[RIRSample], *, correlate) -> MetricResult:
     values = []
     rows = []
     for sample in samples:
@@ -612,8 +637,8 @@ def rir_itd_mae(samples: list[RIRSample]) -> MetricResult:
         pair_rows = []
         for channel, prediction_pair in _channel_pairs(prediction):
             reference_pair = reference[:, [0, channel]]
-            prediction_itd = _itd(prediction_pair, rate) * 1000.0
-            reference_itd = _itd(reference_pair, rate) * 1000.0
+            prediction_itd = _itd(prediction_pair, rate, correlate=correlate) * 1000.0
+            reference_itd = _itd(reference_pair, rate, correlate=correlate) * 1000.0
             score = float(abs(prediction_itd - reference_itd))
             pair_rows.append({
                 "channel": channel,
@@ -708,6 +733,10 @@ def rir_ipd_mae(samples: list[RIRSample]) -> MetricResult:
 
 
 def rir_doa_mae(samples: list[RIRSample]) -> MetricResult:
+    return _doa_mae(samples, correlate=_cross_correlation)
+
+
+def _doa_mae(samples: list[RIRSample], *, correlate) -> MetricResult:
     values = []
     rows = []
     for sample in samples:
@@ -729,8 +758,8 @@ def rir_doa_mae(samples: list[RIRSample]) -> MetricResult:
             pair_spacing = float(pair_spacings[channel - 1]) if pair_spacings else spacing * channel
             if not np.isfinite(pair_spacing) or pair_spacing <= 0:
                 raise ValueError(f"invalid channel spacing for {sample.sample_id}, channel {channel}")
-            pred_lag = _itd(prediction_pair, rate)
-            ref_lag = _itd(reference_pair, rate)
+            pred_lag = _itd(prediction_pair, rate, correlate=correlate)
+            ref_lag = _itd(reference_pair, rate, correlate=correlate)
             pred_angle = np.degrees(np.arcsin(np.clip(pred_lag * sound_speed / pair_spacing, -1.0, 1.0)))
             ref_angle = np.degrees(np.arcsin(np.clip(ref_lag * sound_speed / pair_spacing, -1.0, 1.0)))
             score = float(abs(pred_angle - ref_angle))
