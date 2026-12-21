@@ -180,6 +180,71 @@ def test_rir_cli_routes_describe_and_run_preserve_pipeline_id(tmp_path: Path) ->
     assert report["details"]["results"]["rir_npm"]["score"] < 0
 
 
+def test_rir_cli_jnd_routes_describe_run_report(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.wav"
+    prediction = tmp_path / "prediction.wav"
+    _write_long_rir(reference)
+    _write_long_rir(prediction, 0.9)
+    samples_jsonl = tmp_path / "samples.jsonl"
+    samples_jsonl.write_text(
+        json.dumps(
+            {
+                "sample_id": "rir-jnd-001",
+                "prediction_rir": prediction.name,
+                "reference_rir": reference.name,
+                "sample_rate": 16000,
+                "channel_layout": "binaural_lr",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    pipeline_json = tmp_path / "jnd_pipeline.json"
+    runner = CliRunner()
+    routes = runner.invoke(app, ["metric", "routes", "rir", "--metric", "rir_edt_jnd_mae", "--json"])
+    assert routes.exit_code == 0, routes.stdout
+    assert json.loads(routes.stdout)["default_pipeline_id"] == (
+        "rir.any.rir_edt_jnd_mae.rir_edt_jnd_mae_v1"
+    )
+    described = runner.invoke(
+        app,
+        [
+            "metric",
+            "describe",
+            "rir",
+            "--pipeline-id",
+            "rir.any.rir_edt_jnd_mae.rir_edt_jnd_mae_v1",
+            "--output",
+            str(pipeline_json),
+            "--json",
+        ],
+    )
+    assert described.exit_code == 0, described.stdout
+    run = runner.invoke(
+        app,
+        [
+            "metric",
+            "run",
+            "--pipeline",
+            str(pipeline_json),
+            "--samples-jsonl",
+            str(samples_jsonl),
+            "--output-dir",
+            str(tmp_path / "jnd_run"),
+            "--validate-env",
+            "--json",
+        ],
+    )
+    assert run.exit_code == 0, run.stdout
+    report = json.loads((tmp_path / "jnd_run" / "report.json").read_text())
+    assert report["pipeline_id"] == "rir.any.rir_edt_jnd_mae.rir_edt_jnd_mae_v1"
+    result = report["details"]["results"]["rir_edt_jnd_mae"]
+    saved = json.loads((tmp_path / "jnd_run" / "pipeline_description.json").read_text())
+    assert saved["pipeline_id"] == report["pipeline_id"]
+    assert result["unit"] == "x_jnd"
+    assert result["per_sample"][0]["channels"]
+
+
 def test_rir_metrics_run_on_small_fixture(tmp_path: Path) -> None:
     reference = tmp_path / "reference.wav"
     prediction = tmp_path / "prediction.wav"
@@ -239,6 +304,7 @@ def test_rir_metrics_accept_reference_npy_in_channel_first_layout(tmp_path: Path
 
 def test_rir_minimal_examples_cover_every_registered_metric(tmp_path: Path) -> None:
     acoustic_metrics = ("rir_npm", "rt30_mae", "rt60_mae", "rir_drr_mae", "rir_c50_mae", "rir_c80_mae", "rir_edc_mae")
+    iso_metrics = ("rir_edt_m_mae", "rir_edt_broadband_mae", "rir_edt_jnd_mae", "rir_c80_jnd_mae", "rir_d50_jnd_mae", "rir_ts_jnd_mae")
     mono_reference = tmp_path / "mono_reference.wav"
     mono_prediction = tmp_path / "mono_prediction.wav"
     mono_reference_stereo = tmp_path / "mono_reference_stereo.wav"
@@ -278,7 +344,7 @@ def test_rir_minimal_examples_cover_every_registered_metric(tmp_path: Path) -> N
         sample_id="minimal-four-channel", sample_rate=16000, channel_layout="multi_channel",
         metadata={"microphone_spacing_m": 0.08},
     )
-    mono_report = evaluate_rir_samples([mono], metrics=acoustic_metrics, channel_mode="single")
+    mono_report = evaluate_rir_samples([mono], metrics=acoustic_metrics + iso_metrics, channel_mode="single")
     binaural_report = evaluate_rir_samples(
         [binaural], metrics=acoustic_metrics + ("rir_iacc_mae", "rir_iacc_full_mae", "rir_iacc_early_mae", "rir_iacc_late_mae", "rir_itd_mae", "rir_ild_mae", "rir_ipd_mae", "rir_doa_mae"), channel_mode="binaural"
     )
@@ -529,6 +595,12 @@ def test_rir_nodes_are_in_process_environment_checks() -> None:
         "rir_c50_mae",
         "rir_c80_mae",
         "rir_edc_mae",
+        "rir_edt_m_mae",
+        "rir_edt_broadband_mae",
+        "rir_edt_jnd_mae",
+        "rir_c80_jnd_mae",
+        "rir_d50_jnd_mae",
+        "rir_ts_jnd_mae",
         "rir_iacc_mae",
         "rir_iacc_full_mae",
         "rir_iacc_early_mae",
@@ -542,6 +614,127 @@ def test_rir_nodes_are_in_process_environment_checks() -> None:
         assert result.status == "ok"
         assert result.runtime == "in_process"
         assert result.required is False
+
+
+@pytest.mark.parametrize("channels", (1, 2, 4))
+def test_rir_iso3382_metrics_cover_mono_binaural_and_multichannel(tmp_path: Path, channels: int) -> None:
+    length = 16384
+    signal = np.zeros((length, channels), dtype=np.float64)
+    tail = np.exp(-np.arange(length - 32, dtype=np.float64) / 7000.0)
+    tone = np.sin(2.0 * np.pi * 500.0 * np.arange(length - 32, dtype=np.float64) / 16000.0) * np.exp(-np.arange(length - 32, dtype=np.float64) / 12000.0)
+    for channel in range(channels):
+        signal[32, channel] = 1.0 - channel * 0.05
+        signal[32:, channel] += (0.1 + channel * 0.005) * tail + 0.02 * tone
+    prediction = signal.copy()
+    prediction[32:, :] *= 0.92
+    np.save(tmp_path / "reference.npy", signal)
+    np.save(tmp_path / "prediction.npy", prediction)
+    sample = RIRSample(
+        str(tmp_path / "prediction.npy"),
+        str(tmp_path / "reference.npy"),
+        sample_rate=16000,
+        sample_id=f"iso-{channels}ch",
+        channel_layout="mono" if channels == 1 else "binaural_lr" if channels == 2 else "multi_channel",
+    )
+    metrics = (
+        "rir_edt_m_mae",
+        "rir_edt_broadband_mae",
+        "rir_edt_jnd_mae",
+        "rir_c80_jnd_mae",
+        "rir_d50_jnd_mae",
+        "rir_ts_jnd_mae",
+    )
+    results = evaluate_rir_samples([sample], metrics=metrics).details["results"]
+    assert set(results) == set(metrics)
+    for metric in ("rir_edt_jnd_mae", "rir_c80_jnd_mae", "rir_d50_jnd_mae", "rir_ts_jnd_mae"):
+        result = results[metric]
+        assert result["valid_samples"] == 1
+        assert len(result["per_sample"][0]["channels"]) == channels
+        assert result["within_one_jnd_percent"] == pytest.approx(100.0)
+        assert result["absolute_unit"] in {"seconds", "dB", "ratio", "ms"}
+        assert result["jnd_threshold_value"] > 0
+
+
+def test_jnd_pass_rate_requires_every_channel_and_weights_samples_equally(tmp_path: Path) -> None:
+    # One mono match and one stereo case where only the second channel has
+    # additional late energy. The pass rate must be 1/2, not 2/3.
+    rng = np.random.default_rng(91)
+    reference = rng.normal(size=4096) * np.exp(-np.arange(4096) / 850)
+    stereo = np.column_stack([reference, reference])
+    prediction = stereo.copy()
+    prediction[1600:, 1] *= 4
+    for name, signal in (("mono", reference), ("reference", stereo), ("prediction", prediction)):
+        np.save(tmp_path / f"{name}.npy", signal)
+    mono = str(tmp_path / "mono.npy")
+    samples = [
+        RIRSample(mono, mono, sample_id="match", sample_rate=16000),
+        RIRSample(str(tmp_path / "prediction.npy"), str(tmp_path / "reference.npy"),
+                  sample_id="late", sample_rate=16000),
+    ]
+    metric = "rir_c80_jnd_mae"
+    description = describe_pipeline("rir", metric=metric)
+    report = run_task("rir", samples=samples, pipeline_id=description.pipeline_id, output_dir=str(tmp_path / "out"))
+    assert report.pipeline_id == description.pipeline_id
+    result = report.details["results"][metric]
+    assert result["passed_samples"] == 1
+    assert result["within_one_jnd_percent"] == pytest.approx(50)
+    channels = result["per_sample"][1]["channels"]
+    assert [ch["within_one_jnd"] for ch in channels] == [True, False]
+    assert result["score"] == pytest.approx(channels[1]["absolute_error"] / 4)
+
+
+def test_iso3382_parameters_on_known_energy_distributions() -> None:
+    from sure_eval.evaluation.tasks.rir.iso3382 import _parameter
+
+    # Energy fractions of 4/6, 1/6, 1/6 at onset and the two split points.
+    x = np.zeros(200)
+    x[[0, 50, 80]] = [2, 1, 1]
+    assert _parameter(x, 1000, "d50") == pytest.approx(4 / 6)
+    assert _parameter(x, 1000, "c80") == pytest.approx(10 * np.log10(5))
+    assert _parameter(x, 1000, "ts") == pytest.approx(130 / 6)
+    t = np.arange(1001) / 1000
+    remaining = 10 ** (-6 * t)
+    assert _parameter(np.sqrt(-np.diff(remaining, append=0)), 1000, "edt") == pytest.approx(1)
+
+
+def test_rir_legacy_iacc_pipeline_replays_exact_id(tmp_path: Path) -> None:
+    path = tmp_path / "pair.npy"
+    tone = np.arange(64, dtype=float) % 11
+    np.save(path, np.column_stack([tone, tone]))
+    sample = RIRSample(str(path), str(path), sample_rate=16000, sample_id="legacy")
+    legacy = "rir.any.rir_iacc_mae.rir_iacc_mae_v1"
+    report = run_task("rir", samples=[sample], pipeline_id=legacy, output_dir=str(tmp_path / "legacy"))
+    assert report.pipeline_id == legacy
+    assert report.metric == "rir_iacc_mae"
+    assert report.score == 0
+    assert report.computation_node_ids == ("scoring/rir_iacc_mae",)
+
+
+def test_rir_iso3382_routes_describe_and_preserve_jnd_details() -> None:
+    from sure_eval.evaluation.scripts import describe_pipeline
+
+    for metric in ("edt", "broadband_edt", "edt_jnd", "c80_jnd", "d50_jnd", "ts_jnd"):
+        description = describe_pipeline("rir", metric=metric)
+        assert description.pipeline_id.startswith("rir.any.")
+        assert description.computation_node_ids[0].startswith("scoring/rir_")
+
+
+def test_rir_broadband_edt_remains_strict_for_insufficient_decay(tmp_path: Path) -> None:
+    reference = np.zeros((256, 1), dtype=np.float64)
+    prediction = np.zeros((256, 1), dtype=np.float64)
+    reference[8, 0] = 1.0
+    prediction[8, 0] = 0.9
+    np.save(tmp_path / "reference.npy", reference)
+    np.save(tmp_path / "prediction.npy", prediction)
+    sample = RIRSample(
+        str(tmp_path / "prediction.npy"),
+        str(tmp_path / "reference.npy"),
+        sample_rate=16000,
+        sample_id="broadband-short-decay",
+        channel_layout="mono",
+    )
+    with pytest.raises(ValueError, match="rir_edt_broadband_mae could not be estimated"):
+        evaluate_rir_samples([sample], metrics=("rir_edt_broadband_mae",), channel_mode="single")
 
 
 @pytest.mark.parametrize("metric", ("rt30_mae", "rt60_mae", "rir_drr_mae", "rir_c50_mae", "rir_c80_mae", "rir_edc_mae"))

@@ -51,6 +51,12 @@ used when it is omitted.
 | `rir_c50_mae` | C50 error in dB | lower is better |
 | `rir_c80_mae` | C80 error in dB | lower is better |
 | `rir_edc_mae` | energy decay curve MAE above -40 dB in dB | lower is better |
+| `rir_edt_m_mae` | 500 Hz/1 kHz octave-band EDT MAE in seconds | lower is better |
+| `rir_edt_broadband_mae` | broadband EDT MAE in seconds | lower is better |
+| `rir_edt_jnd_mae` | EDT error divided by 5% reference EDT (`x_jnd`) | lower is better |
+| `rir_c80_jnd_mae` | C80 error divided by 1 dB (`x_jnd`) | lower is better |
+| `rir_d50_jnd_mae` | D50 error divided by 0.05 (`x_jnd`) | lower is better |
+| `rir_ts_jnd_mae` | centre-time error divided by 10 ms (`x_jnd`) | lower is better |
 | `rir_iacc_mae` | compatibility alias for full-window IACC error | lower is better |
 | `rir_iacc_full_mae` | full-window interaural cross-correlation coefficient error in a +/-1 ms window | lower is better |
 | `rir_iacc_early_mae` | IACC from the ch0 direct peak through 80 ms | lower is better |
@@ -68,6 +74,73 @@ rir.any.multi.rir_npm.rir_npm_v1__rt30_mae.rt30_mae_v1__rt60_mae.rt60_mae_v1__ri
 
 The bundle's top-level `score` is `rir_npm`; all metric scores are in
 `details.results`. This is a reporting convention, not a combined score.
+
+## Optional early decay and JND metrics
+
+The six new routes accept one or more channels. Select them by metric name or
+exact ID. The default seven metrics and all existing scores are unchanged.
+Saved configurations including `rir.any.rir_iacc_mae.rir_iacc_mae_v1` still
+run with the original implementation. Historical main-branch scores need
+no migration. To add new columns, score the same paired RIR files and join
+the results by `sample_id`.
+
+```text
+rir.any.rir_edt_m_mae.rir_edt_m_mae_v1
+rir.any.rir_edt_broadband_mae.rir_edt_broadband_mae_v1
+rir.any.rir_edt_jnd_mae.rir_edt_jnd_mae_v1
+rir.any.rir_c80_jnd_mae.rir_c80_jnd_mae_v1
+rir.any.rir_d50_jnd_mae.rir_d50_jnd_mae_v1
+rir.any.rir_ts_jnd_mae.rir_ts_jnd_mae_v1
+```
+
+For each RIR, the first broadband sample within 20 dB of its peak sets a
+shared onset across channels. For each channel, the octave routes measure the
+parameter in two bands (500 Hz and 1 kHz) and average the values before
+comparing prediction and reference. They use a sixth-order Butterworth
+prototype and forward-backward filtering. Install `sure-evaluation[audio]`
+for SciPy and SoundFile. The upper band edge must be below Nyquist.
+
+EDT is −60 divided by the slope in dB/s fitted from onset through the first
+−10 dB crossing of the normalized Schroeder energy decay curve. Both EDT MAEs
+average absolute errors in seconds. The broadband route skips filtering.
+A fit requires at least five points including the crossing. The existing
+EDC error measures a curve difference in dB.
+
+| Parameter | Measurement from onset | One JND |
+| --- | --- | --- |
+| EDT | Octave-band EDT in seconds | 5% of the channel's reference EDT |
+| C80 | 10 log10 of energy before 80 ms divided by energy from 80 ms onward | 1 dB |
+| D50 | Energy before 50 ms divided by total energy | 0.05 |
+| Ts | Energy-weighted mean time in ms | 10 ms |
+
+Thresholds follow ISO 3382-1:2009, informative Annex A, Table A.1.
+The channel and pass-rate rules below are benchmark conventions. This
+comparison does not establish compliance with auditorium measurement,
+noise compensation or IEC 61260 filter requirements.
+
+Each channel's absolute error is divided by its own threshold. Scores
+average channels within each sample and then weight samples equally.
+Lower is better. Each result includes `absolute_mae`, `absolute_unit`,
+`mean_jnd`, `passed_samples`, `valid_samples`, `total_samples` and
+`within_one_jnd_percent`. The percentage is 100 times the fraction of
+samples where **all channels** meet that parameter's threshold. Higher
+is better. Undefined values fail the selected route, so every successful
+run includes all requested samples. For RIRs shorter than 80 ms, omit C80.
+
+Select the four JND metrics together with
+
+```bash
+sure-eval metric describe rir --metrics rir_edt_jnd_mae,rir_c80_jnd_mae,rir_d50_jnd_mae,rir_ts_jnd_mae --output jnd.json
+```
+
+The bundle reports the first metric (EDT JND) at the top level. Read
+`details.results` for each parameter and its independent pass rate.
+
+```text
+rir.any.multi.rir_edt_jnd_mae.rir_edt_jnd_mae_v1__rir_c80_jnd_mae.rir_c80_jnd_mae_v1__rir_d50_jnd_mae.rir_d50_jnd_mae_v1__rir_ts_jnd_mae.rir_ts_jnd_mae_v1
+```
+
+## Existing RIR bundles
 
 For cross-channel base evaluation, the curated bundle is:
 

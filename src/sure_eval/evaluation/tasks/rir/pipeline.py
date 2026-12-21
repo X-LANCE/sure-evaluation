@@ -16,6 +16,14 @@ from sure_eval.evaluation.pipeline_identity import (
     canonical_metric,
     node_component,
 )
+from sure_eval.evaluation.tasks.rir.iso3382 import (
+    rir_c80_jnd_mae,
+    rir_d50_jnd_mae,
+    rir_edt_broadband_mae,
+    rir_edt_jnd_mae,
+    rir_edt_m_mae,
+    rir_ts_jnd_mae,
+)
 from sure_eval.evaluation.tasks.rir.metrics import (
     rir_c50_mae,
     rir_c80_mae,
@@ -47,6 +55,16 @@ METRIC_ALIASES = {
     "iacc_late": "rir_iacc_late_mae",
     "itd": "rir_itd_mae",
     "rir_itd": "rir_itd_mae",
+    "edt": "rir_edt_m_mae",
+    "edt_m": "rir_edt_m_mae",
+    "rir_edt": "rir_edt_m_mae",
+    "broadband_edt": "rir_edt_broadband_mae",
+    "edt_broadband": "rir_edt_broadband_mae",
+    "edt_jnd": "rir_edt_jnd_mae",
+    "c80_jnd": "rir_c80_jnd_mae",
+    "d50_jnd": "rir_d50_jnd_mae",
+    "ts_jnd": "rir_ts_jnd_mae",
+    "centre_time_jnd": "rir_ts_jnd_mae",
 }
 METRICS = {
     "rir_npm": ("scoring/rir_npm", rir_npm),
@@ -56,6 +74,12 @@ METRICS = {
     "rir_c50_mae": ("scoring/rir_c50_mae", rir_c50_mae),
     "rir_c80_mae": ("scoring/rir_c80_mae", rir_c80_mae),
     "rir_edc_mae": ("scoring/rir_edc_mae", rir_edc_mae),
+    "rir_edt_m_mae": ("scoring/rir_edt_m_mae", rir_edt_m_mae),
+    "rir_edt_broadband_mae": ("scoring/rir_edt_broadband_mae", rir_edt_broadband_mae),
+    "rir_edt_jnd_mae": ("scoring/rir_edt_jnd_mae", rir_edt_jnd_mae),
+    "rir_c80_jnd_mae": ("scoring/rir_c80_jnd_mae", rir_c80_jnd_mae),
+    "rir_d50_jnd_mae": ("scoring/rir_d50_jnd_mae", rir_d50_jnd_mae),
+    "rir_ts_jnd_mae": ("scoring/rir_ts_jnd_mae", rir_ts_jnd_mae),
     "rir_iacc_mae": ("scoring/rir_iacc_mae", rir_iacc_mae),
     "rir_iacc_full_mae": ("scoring/rir_iacc_full_mae", rir_iacc_full_mae),
     "rir_iacc_early_mae": ("scoring/rir_iacc_early_mae", rir_iacc_early_mae),
