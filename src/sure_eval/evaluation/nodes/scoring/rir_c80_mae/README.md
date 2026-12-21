@@ -31,6 +31,14 @@ its strongest impulse. It compares `10*log10(early_energy/late_energy)`
 for prediction and reference, using an 80 ms early window beginning at the
 strongest impulse.
 
+The default remains `v1`. Select `rir.any.rir_c80_mae.rir_c80_mae_v2`
+for `v2` (`rir_c80_mae/v2`).
+Use [peak, peak + 80 ms) for early energy. The exact 80 ms sample starts
+the late interval.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the optional audio loader. It has no

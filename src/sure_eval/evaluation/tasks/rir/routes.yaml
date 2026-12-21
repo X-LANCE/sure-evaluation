@@ -112,3 +112,111 @@ routes:
     nodes: [scoring/rir_doa_mae]
     input_contract: scoring/rir_doa_mae
     executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_npm
+    executor_metric: rir_npm/v2
+    family: rir_signal_error
+    pipeline_id: rir.any.rir_npm.rir_npm_v2
+    nodes: [scoring/rir_npm]
+    input_contract: scoring/rir_npm
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rt30_mae
+    executor_metric: rt30_mae/v2
+    family: room_acoustics
+    pipeline_id: rir.any.rt30_mae.rt30_mae_v2
+    nodes: [scoring/rt30_mae]
+    input_contract: scoring/rt30_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rt60_mae
+    executor_metric: rt60_mae/v2
+    family: room_acoustics
+    pipeline_id: rir.any.rt60_mae.rt60_mae_v2
+    nodes: [scoring/rt60_mae]
+    input_contract: scoring/rt60_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_drr_mae
+    executor_metric: rir_drr_mae/v2
+    family: spatial_room_acoustics
+    pipeline_id: rir.any.rir_drr_mae.rir_drr_mae_v2
+    nodes: [scoring/rir_drr_mae]
+    input_contract: scoring/rir_drr_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_c50_mae
+    executor_metric: rir_c50_mae/v2
+    family: spatial_room_acoustics
+    pipeline_id: rir.any.rir_c50_mae.rir_c50_mae_v2
+    nodes: [scoring/rir_c50_mae]
+    input_contract: scoring/rir_c50_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_c80_mae
+    executor_metric: rir_c80_mae/v2
+    family: spatial_room_acoustics
+    pipeline_id: rir.any.rir_c80_mae.rir_c80_mae_v2
+    nodes: [scoring/rir_c80_mae]
+    input_contract: scoring/rir_c80_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_edc_mae
+    executor_metric: rir_edc_mae/v2
+    family: room_acoustics
+    pipeline_id: rir.any.rir_edc_mae.rir_edc_mae_v2
+    nodes: [scoring/rir_edc_mae]
+    input_contract: scoring/rir_edc_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_iacc_full_mae
+    executor_metric: rir_iacc_full_mae/v2
+    family: binaural_spatial_error
+    pipeline_id: rir.any.rir_iacc_full_mae.rir_iacc_full_mae_v2
+    nodes: [scoring/rir_iacc_full_mae]
+    input_contract: scoring/rir_iacc_full_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_iacc_early_mae
+    executor_metric: rir_iacc_early_mae/v2
+    family: binaural_spatial_error
+    pipeline_id: rir.any.rir_iacc_early_mae.rir_iacc_early_mae_v2
+    nodes: [scoring/rir_iacc_early_mae]
+    input_contract: scoring/rir_iacc_early_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_iacc_late_mae
+    executor_metric: rir_iacc_late_mae/v2
+    family: binaural_spatial_error
+    pipeline_id: rir.any.rir_iacc_late_mae.rir_iacc_late_mae_v2
+    nodes: [scoring/rir_iacc_late_mae]
+    input_contract: scoring/rir_iacc_late_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_itd_mae
+    executor_metric: rir_itd_mae/v2
+    family: multichannel_spatial_error
+    pipeline_id: rir.any.rir_itd_mae.rir_itd_mae_v2
+    nodes: [scoring/rir_itd_mae]
+    input_contract: scoring/rir_itd_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples
+  -
+    metric: rir_doa_mae
+    executor_metric: rir_doa_mae/v2
+    family: multichannel_spatial_error
+    pipeline_id: rir.any.rir_doa_mae.rir_doa_mae_v2
+    nodes: [scoring/rir_doa_mae]
+    input_contract: scoring/rir_doa_mae
+    params: {version: v2}
+    executor: sure_eval.evaluation.tasks.rir.pipeline.evaluate_rir_samples

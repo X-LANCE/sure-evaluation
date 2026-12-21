@@ -5,7 +5,7 @@ Rows use `prediction_rir` and `reference_rir` paths and align by `sample_id`.
 The audio files may be WAV/FLAC or NumPy `.npy`/`.npz` arrays. NumPy arrays
 must provide `sample_rate` in the row because they do not carry an embedded
 rate. The files must have matching sample rates and channel counts; spatial
-metrics require at least two channels. Each pair is truncated to the shorter
+metrics require at least two channels. By default each pair is truncated to the shorter
 file before scoring. NPM searches one common lag within +/-256 samples;
 acoustic metrics begin each channel near its own strongest impulse; spatial
 metrics use the channel signals as provided. Rows must refer to the same
@@ -122,11 +122,85 @@ not need model checkpoints or node-local environments. A model may generate
 the predicted RIR in a separate environment such as `usddps-recrir`; scoring
 only consumes the resulting audio files.
 
+## Versioned scoring
+
+**Use v1 to reproduce prior evaluations.** Loading an existing pipeline
+JSON, describing a metric by its canonical name, or requesting the default
+bundle continues to select v1. No conversion is required. The exact legacy
+identifier `rir.any.rir_iacc_mae.rir_iacc_mae_v1` and its `iacc` and
+`rir_iacc` selectors still produce the `rir_iacc_mae` report key. For the
+revised full-window scorer select `rir.any.rir_iacc_full_mae.rir_iacc_full_mae_v2`
+and read `rir_iacc_full_mae`. ILD and IPD stay on v1.
+
+**To migrate**, describe a fresh pipeline by the desired ID and rerun the same
+paired RIRs into a new directory. Keep the original JSON and reports. Store
+the pipeline ID and node versions with comparisons. For a ranking, rescore
+every model in each affected column. No formula converts old scores into v2
+scores. In particular, unpublished draft results from commit `7dd2b8a` used
+revised formulas with v1 labels. Recompute those columns from the audio for
+either target protocol.
+
+```bash
+sure-eval metric routes rir --metric rt30_mae --json
+sure-eval metric describe rir --pipeline-id rir.any.rt30_mae.rt30_mae_v2 --output t30.json
+sure-eval env setup --pipeline t30.json --dry-run --json
+sure-eval env check --pipeline t30.json --json
+sure-eval metric run --pipeline t30.json --samples-jsonl samples.jsonl --output-dir t30-results --validate-env --json
+```
+
+For a bundle, append `/v2` to each selected execution metric, for example
+`--metrics rt30_mae/v2,rt60_mae`. Each member retains its canonical report key,
+node ID, version and member pipeline ID. Run two versions of the same metric in
+separate reports to avoid duplicate result keys.
+
+### Changes in v2
+
+- NPM uses both entire input energies and zero extension for the shared
+  ±256-sample lag search. A delayed prediction has a positive lag. The
+  input row records the per-metric length policy. Other metrics still
+  truncate the pair to its shorter duration.
+- RT30 fits in-range Schroeder decay samples from −5 to −35 dB and returns
+  −60/slope in seconds. The v1 score compares measured 30 dB durations.
+  RT60 uses the same v2 fit, with a −5 to −25 dB fallback. Each fit needs
+  the lower threshold to be reached and at least two distinct in-range levels.
+  When both T30 fits succeed, the two v2 scores coincide.
+- EDC normalizes energy with a denominator floor of 1e-12, then clamps the
+  ratio to 1e-12. The reference mask remains ≥ −40 dB.
+- DRR includes the 2.5 ms on both sides of the peak, including both endpoints.
+  For C50/C80, the sample at the exact boundary now belongs to the late window.
+- IACC, ITD and DOA center and normalize each lag on the overlapping samples
+  within ±1 ms. Positive ITD means the other channel follows ch0. This reverses
+  the signed v1 lag convention and can change the maximizing lag. The three IACC
+  windows still require two channels. ITD and DOA still average ch0-relative
+  pair errors, and DOA requires microphone spacing.
+
+### Fixed input comparison
+
+[Regression fixtures](../../tests/test_rir_versions.py) exercise short tails,
+known decays, split points, low energy and correlation windows. Each row
+compares the same synthetic input on upstream v1 and opt-in v2. These numbers
+illustrate protocol changes only. The fixture names match the test cases.
+
+| New pipeline ID | Fixture | Unit | v1 | v2 |
+| --- | --- | --- | ---: | ---: |
+| `rir.any.rir_npm.rir_npm_v2` | tail | dB | -200.00000000 | -6.98970004 |
+| `rir.any.rt30_mae.rt30_mae_v2` | decay | s | 0.15000000 | 0.29999286 |
+| `rir.any.rt60_mae.rt60_mae_v2` | decay | s | 0.29999277 | 0.29999286 |
+| `rir.any.rir_drr_mae.rir_drr_mae_v2` | windows | dB | 6.72641066 | 5.80870692 |
+| `rir.any.rir_c50_mae.rir_c50_mae_v2` | windows | dB | 3.00140959 | 6.72641066 |
+| `rir.any.rir_c80_mae.rir_c80_mae_v2` | windows | dB | 1.18099312 | 3.00140959 |
+| `rir.any.rir_edc_mae.rir_edc_mae_v2` | floor | dB | 1.24938737 | 0.00000000 |
+| `rir.any.rir_iacc_full_mae.rir_iacc_full_mae_v2` | lag | coefficient | 0.87956177 | 0.85756796 |
+| `rir.any.rir_iacc_early_mae.rir_iacc_early_mae_v2` | early | coefficient | 0.15873493 | 0.00000000 |
+| `rir.any.rir_iacc_late_mae.rir_iacc_late_mae_v2` | late | coefficient | 0.87956177 | 0.85756796 |
+| `rir.any.rir_itd_mae.rir_itd_mae_v2` | lag | ms | 0.00000000 | 1.00000000 |
+| `rir.any.rir_doa_mae.rir_doa_mae_v2` | lag | degrees | 0.00000000 | 30.00000000 |
+
 ## CLI
 
 ```bash
-sure-eval metric routes rir --metric npm --json
-sure-eval metric routes rir --metric iacc --json
+sure-eval metric routes rir --metric rir_npm --json
+sure-eval metric routes rir --metric rir_iacc_mae --json
 sure-eval metric describe rir --metric npm --output rir_pipeline.json --json
 sure-eval metric run --pipeline rir_pipeline.json --samples-jsonl rir_samples.jsonl --output-dir /tmp/rir_eval --json
 ```

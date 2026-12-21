@@ -32,6 +32,14 @@ the full aligned binaural RIR.
 - Computes absolute normalized cross-correlation over the full RIR using a
   +/-1 ms lag search, then compares prediction and reference coefficients.
 
+The default remains `v1`. Select `rir.any.rir_iacc_full_mae.rir_iacc_full_mae_v2`
+for `v2` (`rir_iacc_full_mae/v2`).
+Center and normalize each lag using only its overlapping samples across the
+full RIR. Take the maximum absolute coefficient within ±1 ms.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 - Runtime `in_process`; NumPy and the optional audio loader only.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 from sure_eval.evaluation.pipeline_identity import build_bundle_pipeline_id, canonical_metric
 from sure_eval.evaluation.scripts.contracts import (
@@ -13,6 +14,7 @@ from sure_eval.evaluation.scripts.contracts import (
     find_pipeline_route,
     load_task_manifest,
     load_task_routes,
+    node_description,
     normalize_metric_list,
     route_computation_node_ids,
     route_execution_metrics,
@@ -45,7 +47,24 @@ def describe_pipeline(*, metrics: str | list[str] | tuple[str, ...] | None = Non
     bundle = len(members) > 1
     pipeline = members[0] if not bundle else build_bundle_pipeline_id("rir", "any", members)
     nodes = tuple(dict.fromkeys(node for route in selected for node in route["nodes"]))
-    return describe_from_contracts(task="RIR estimation", pipeline_id=pipeline, metric=canonical_metric(requested[0]) if not bundle else "multi", language="n/a", node_ids=nodes, contracts=contracts, task_config_path=manifest_path, route_config_path=routes_path, pipeline_kind="bundle" if bundle else "atomic", member_pipeline_ids=members if bundle else (), computation_node_ids=route_computation_node_ids(selected), execution_metrics=requested, script_module=__name__, executor=str(selected[0]["executor"]))
+    versions = {route["nodes"][0]: route.get("params", {}).get("version", "v1") for route in selected}
+    if len(nodes) != len(set(members)):
+        raise ValueError("Select only one version of each RIR metric per report")
+    description = describe_from_contracts(
+        task="RIR estimation", pipeline_id=pipeline,
+        metric=canonical_metric(selected[0]["metric"]) if not bundle else "multi",
+        language="n/a", node_ids=nodes, contracts=contracts,
+        task_config_path=manifest_path, route_config_path=routes_path,
+        pipeline_kind="bundle" if bundle else "atomic",
+        member_pipeline_ids=members if bundle else (),
+        computation_node_ids=route_computation_node_ids(selected),
+        execution_metrics=requested, script_module=__name__, executor=str(selected[0]["executor"]),
+    )
+    if all(version == "v1" for version in versions.values()):
+        return description
+    # Mixed bundles may select a different version for each scoring node.
+    resolved = tuple(node_description(node, version=versions[node]) for node in nodes)
+    return replace(description, nodes=resolved)
 
 
 def run(samples: list[RIRSample], *, output_dir: str, metrics: Iterable[str] | None = None, pipeline_id: str | None = None):

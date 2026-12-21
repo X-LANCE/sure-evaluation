@@ -27,6 +27,15 @@ strongest impulse, computes the Schroeder energy decay, and
 measures the time between -5 dB and -35 dB. The metric averages channel errors
 within each sample and then averages samples equally.
 
+The default remains `v1`. Select `rir.any.rt30_mae.rt30_mae_v2`
+for `v2` (`rt30_mae/v2`).
+Fit the normalized Schroeder decay by least squares on points between −5
+and −35 dB and report −60/slope in seconds. Require the full range and at
+least two distinct decay levels. No T20 fallback.
+
+See [RIR score migration](../../../../../../docs/tasks/rir.md#versioned-scoring)
+for the comparison protocol and fixed examples.
+
 ## Runtime and Assets
 
 The node runs in-process with NumPy and the optional audio loader. It has no
