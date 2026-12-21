@@ -28,6 +28,8 @@ ROLE_TO_CLI_ARG = {
     "wekws_frame_score_file": "wekws_frame_score_file",
     "keyword": "keyword",
     "samples_jsonl": "samples_jsonl",
+    "sessions": "sessions_file",
+    "timing_jsonl": "timing_jsonl",
 }
 
 TASK_ALIASES = {
@@ -86,6 +88,10 @@ def build_pipeline_spec(
     if normalized_task == "kws":
         run_args.update(target_fa_per_hour=0.1, include_roc=False, match_tolerance_sec=1.0)
     run_args["output_dir"] = None
+
+    if "scoring/llm_judge" in description.node_ids:
+        run_args["llm_config"] = None
+
     execution_metrics = tuple(description.execution_metrics) or _requested_metrics(
         normalized_task,
         metric=metric,
@@ -136,7 +142,6 @@ def list_metric_routes(
     routes, _ = load_task_routes(route_task)
     requested_language = _normalize_language_filter(language)
     requested_metric = canonical_metric(metric) if metric else None
-    requested_metric_tokens = _metric_filter_tokens(metric) if metric else set()
     language_sensitive = bool(routes.get("language_sensitive", False))
     if not language_sensitive and requested_language not in {None, "n/a"}:
         raise ValueError(f"Task {task!r} is language-independent; omit --language or use any")
@@ -147,7 +152,10 @@ def list_metric_routes(
         route = dict(configured_route)
         if not _route_matches_task_alias(route, requested_task):
             continue
-        if requested_metric_tokens and not requested_metric_tokens.intersection(_route_metric_tokens(route)):
+        if (
+            requested_metric
+            and canonical_metric(str(route.get("metric") or "")) != requested_metric
+        ):
             continue
         route_language = _concrete_route_language(
             route,
@@ -176,10 +184,15 @@ def list_metric_routes(
         suffix = f" ({', '.join(filters)})" if filters else ""
         raise ValueError(f"No configured routes found for task {task!r}{suffix}")
 
+    # Full-duplex chooses one primary metric for the task. Keep that task-level
+    # default visible even when discovery is filtered to another timing metric.
+    task_default_pipeline_id = (
+        str(build_pipeline_spec(task)["pipeline_id"]) if route_task == "full_duplex" else None
+    )
     entries: list[dict[str, Any]] = []
     for route, pipeline_id in matched:
         spec = build_pipeline_spec(task, pipeline_id=pipeline_id)
-        default_pipeline_id = _default_pipeline_id(
+        default_pipeline_id = task_default_pipeline_id or _default_pipeline_id(
             task,
             language=str(spec.get("language") or "n/a"),
             metric=str(spec["metric"]),
@@ -191,6 +204,7 @@ def list_metric_routes(
                 "pipeline_id": pipeline_id,
                 "language": spec["language"],
                 "metric": spec["metric"],
+                "execution_metrics": list(spec["metrics"]),
                 "computation_node_ids": list(spec["computation_node_ids"]),
                 "required_roles": list(spec["required_roles"]),
                 "optional_roles": list(spec["optional_roles"]),
@@ -204,7 +218,11 @@ def list_metric_routes(
             }
         )
 
-    default_ids = [entry["pipeline_id"] for entry in entries if entry["default"]]
+    default_ids = (
+        [task_default_pipeline_id]
+        if task_default_pipeline_id
+        else [entry["pipeline_id"] for entry in entries if entry["default"]]
+    )
     return {
         "schema": ROUTE_LIST_SCHEMA,
         "task": requested_task,
@@ -264,6 +282,13 @@ def validate_pipeline_identity(pipeline: dict[str, Any]) -> dict[str, Any]:
             f"Pipeline identity mismatch for nodes: expected {expected_node_ids!r}, "
             f"found {actual_node_ids!r}"
         )
+    for actual_node, expected_node in zip(pipeline.get("nodes") or (), expected["nodes"], strict=True):
+        for field in ("version", "stage"):
+            if field in actual_node and actual_node[field] != expected_node[field]:
+                raise ValueError(
+                    f"Pipeline identity mismatch for node {expected_node['node_id']} {field}: "
+                    f"expected {expected_node[field]!r}, found {actual_node[field]!r}"
+                )
     for slot in pipeline.get("pipeline") or ():
         selected = slot.get("selected")
         selected_node = slot.get("default") if selected == "default" else selected
@@ -287,21 +312,6 @@ def _route_matches_task_alias(route: dict[str, Any], requested_task: str) -> boo
     if route_alias is None:
         return True
     return normalize_task(str(route_alias)) == requested_task
-
-
-def _metric_filter_tokens(metric: str) -> set[str]:
-    """Return raw and canonical forms accepted by route selection."""
-
-    raw = str(metric).strip().lower().replace("-", "_")
-    return {raw, canonical_metric(raw)}
-
-
-def _route_metric_tokens(route: dict[str, Any]) -> set[str]:
-    tokens: set[str] = set()
-    for value in (route.get("metric"), *(route.get("aliases") or ())):
-        raw = str(value).strip().lower().replace("-", "_")
-        tokens.update((raw, canonical_metric(raw)))
-    return tokens
 
 
 def _route_matches_language(route: dict[str, Any], requested_language: str | None) -> bool:
@@ -409,6 +419,8 @@ def run_pipeline_spec(
     include_roc: bool | None = None,
     match_tolerance_sec: float | None = None,
     samples_jsonl: str | None = None,
+    sessions_file: str | None = None,
+    timing_jsonl: str | None = None,
     device: str = "cuda",
     cache_dir: str | None = None,
 ) -> dict[str, Any]:
@@ -420,6 +432,13 @@ def run_pipeline_spec(
     validate_pipeline_identity(pipeline)
     task = normalize_task(str(pipeline["task"]))
     kwargs = _run_kwargs_from_pipeline(pipeline)
+
+    effective_llm_config = (pipeline.get("run_args") or {}).get("llm_config")
+    if effective_llm_config is not None:
+        if "scoring/llm_judge" not in [node.get("node_id") for node in pipeline.get("nodes") or ()]:
+            raise ValueError("run_args.llm_config is only accepted by an LLM Judge pipeline")
+        kwargs["llm_config"] = effective_llm_config
+
     cli_values = {
         "ref_file": ref_file,
         "hyp_file": hyp_file,
@@ -439,16 +458,19 @@ def run_pipeline_spec(
         "wekws_frame_score_file": wekws_frame_score_file,
         "keyword": keyword,
         "samples_jsonl": samples_jsonl,
+        "sessions_file": sessions_file,
+        "timing_jsonl": timing_jsonl,
     }
     if task != "doa":
         for key in (
             "dimension",
             "threshold_deg",
-            "aggregation",
-            "timestamp_tolerance_sec",
             "prediction_activity_policy",
         ):
             cli_values.pop(key, None)
+        if task != "mer":
+            for key in ("aggregation", "timestamp_tolerance_sec"):
+                cli_values.pop(key, None)
     kwargs.update({key: value for key, value in cli_values.items() if value is not None})
     if task == "kws":
         for key, value in {"target_fa_per_hour": target_fa_per_hour,
@@ -471,7 +493,7 @@ def run_pipeline_spec(
         kwargs.pop("samples_jsonl", None)
     report = run_task(task, **kwargs)
     output_path = Path(output_dir)
-    return {
+    summary = {
         "status": "ok",
         "task": report.task,
         "metric": report.metric,
@@ -483,6 +505,31 @@ def run_pipeline_spec(
         "environment_note": ENVIRONMENT_NOTE,
         "node_config_paths": _node_config_paths(pipeline),
     }
+    if task == "full_duplex":
+        selected_result = report.details["results"][report.metric]
+        sample_count = selected_result["sample_count"]
+        protocol_status = report.details.get("measurement_protocol", {}).get("status", "missing")
+        warnings = []
+        if sample_count == 0:
+            warnings.append(
+                "No selected timing events were observed. The score 0.0 is the compatibility "
+                "empty-pool value, not a measured 0 ms delay."
+            )
+        if protocol_status != "recorded":
+            warnings.append(
+                f"Measurement protocol provenance is {protocol_status}; timing scores may not "
+                "be comparable across recordings. See report.details.measurement_protocol."
+            )
+        summary.update(
+            sample_count=sample_count,
+            status="ok" if sample_count > 0 else "no_events",
+            score_is_measured=sample_count > 0,
+            measurement_protocol_status=protocol_status,
+            warnings=warnings,
+        )
+        if warnings:
+            summary["warning"] = " ".join(warnings)
+    return summary
 
 
 def validate_pipeline_selection(pipeline: dict[str, Any]) -> None:
@@ -560,8 +607,18 @@ def _describe_kwargs(
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs
+    if task == "full_duplex":
+        kwargs = {"metric": metric or "ird"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
     if task == "doa":
         kwargs = {"metric": metric or "mae"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "mer":
+        kwargs = {"metric": metric or "rmse"}
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs

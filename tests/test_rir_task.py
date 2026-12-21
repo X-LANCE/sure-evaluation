@@ -11,7 +11,6 @@ from typer.testing import CliRunner
 from sure_eval.cli import app
 from sure_eval.evaluation.scripts import describe_pipeline
 from sure_eval.evaluation.scripts import run_task
-from sure_eval.evaluation.tasks.rir import metrics as rir_metrics
 from sure_eval.evaluation.tasks.rir.pipeline import METRICS, evaluate_rir_samples
 from sure_eval.evaluation.tasks.rir.types import RIRSample
 
@@ -73,8 +72,8 @@ def test_rir_pipeline_describes_registered_route() -> None:
     )
 
     iacc = describe_pipeline("rir", metric="iacc")
-    assert iacc.pipeline_id == "rir.any.rir_iacc_full_mae.rir_iacc_full_mae_v1"
-    assert iacc.metric == "rir_iacc_full_mae"
+    assert iacc.pipeline_id == "rir.any.rir_iacc_mae.rir_iacc_mae_v1"
+    assert iacc.metric == "rir_iacc_mae"
     for metric in ("rir_iacc_full_mae", "rir_iacc_early_mae", "rir_iacc_late_mae"):
         window = describe_pipeline("rir", metric=metric)
         assert window.metric == metric
@@ -137,12 +136,6 @@ def test_rir_cli_routes_describe_and_run_preserve_pipeline_id(tmp_path: Path) ->
     assert routes.exit_code == 0, routes.stdout
     routes_payload = json.loads(routes.stdout)
     assert routes_payload["default_pipeline_id"] == "rir.any.rir_npm.rir_npm_v1"
-
-    iacc_routes = runner.invoke(app, ["metric", "routes", "rir", "--metric", "iacc", "--json"])
-    assert iacc_routes.exit_code == 0, iacc_routes.stdout
-    assert json.loads(iacc_routes.stdout)["default_pipeline_id"] == (
-        "rir.any.rir_iacc_full_mae.rir_iacc_full_mae_v1"
-    )
 
     described = runner.invoke(
         app,
@@ -219,8 +212,8 @@ def test_rir_cli_jnd_routes_describe_run_report(tmp_path: Path) -> None:
             "metric",
             "describe",
             "rir",
-            "--metric",
-            "rir_edt_jnd_mae",
+            "--pipeline-id",
+            "rir.any.rir_edt_jnd_mae.rir_edt_jnd_mae_v1",
             "--output",
             str(pipeline_json),
             "--json",
@@ -246,6 +239,8 @@ def test_rir_cli_jnd_routes_describe_run_report(tmp_path: Path) -> None:
     report = json.loads((tmp_path / "jnd_run" / "report.json").read_text())
     assert report["pipeline_id"] == "rir.any.rir_edt_jnd_mae.rir_edt_jnd_mae_v1"
     result = report["details"]["results"]["rir_edt_jnd_mae"]
+    saved = json.loads((tmp_path / "jnd_run" / "pipeline_description.json").read_text())
+    assert saved["pipeline_id"] == report["pipeline_id"]
     assert result["unit"] == "x_jnd"
     assert result["per_sample"][0]["channels"]
 
@@ -351,15 +346,14 @@ def test_rir_minimal_examples_cover_every_registered_metric(tmp_path: Path) -> N
     )
     mono_report = evaluate_rir_samples([mono], metrics=acoustic_metrics + iso_metrics, channel_mode="single")
     binaural_report = evaluate_rir_samples(
-        [binaural], metrics=acoustic_metrics + ("rir_iacc_full_mae", "rir_iacc_early_mae", "rir_iacc_late_mae", "rir_itd_mae", "rir_ild_mae", "rir_ipd_mae", "rir_doa_mae"), channel_mode="binaural"
+        [binaural], metrics=acoustic_metrics + ("rir_iacc_mae", "rir_iacc_full_mae", "rir_iacc_early_mae", "rir_iacc_late_mae", "rir_itd_mae", "rir_ild_mae", "rir_ipd_mae", "rir_doa_mae"), channel_mode="binaural"
     )
     four_report = evaluate_rir_samples(
         [four], metrics=acoustic_metrics + ("rir_itd_mae", "rir_ild_mae", "rir_ipd_mae", "rir_doa_mae"), channel_mode="multi"
     )
     covered = set(mono_report.details["results"]) | set(binaural_report.details["results"]) | set(four_report.details["results"])
     assert covered == set(METRICS)
-    alias_report = evaluate_rir_samples([binaural], metrics=("iacc", "iacc_full"), channel_mode="binaural")
-    assert set(alias_report.details["results"]) == {"rir_iacc_full_mae"}
+    assert binaural_report.details["results"]["rir_iacc_mae"]["score"] == binaural_report.details["results"]["rir_iacc_full_mae"]["score"]
     assert four_report.details["results"]["rir_doa_mae"]["per_sample"][0]["pair_count"] == 3
 
 
@@ -378,63 +372,6 @@ def test_rir_npm_is_scale_invariant_and_reports_db(tmp_path: Path) -> None:
     result = report.details["results"]["rir_npm"]
     assert result["score"] < -80
     assert result["unit"] == "dB"
-
-
-def test_rir_npm_uses_union_support_for_unequal_lengths(tmp_path: Path) -> None:
-    reference = np.zeros((1, 96), dtype=np.float64)
-    reference[0, 72] = 1.0
-    reference[0, 73] = 0.25
-    prediction = np.zeros((1, 112), dtype=np.float64)
-    prediction[0, 80] = 0.9
-    prediction[0, 81] = 0.225
-    np.save(tmp_path / "reference.npy", reference)
-    np.save(tmp_path / "prediction.npy", prediction)
-    sample = RIRSample(
-        prediction_rir=str(tmp_path / "prediction.npy"),
-        reference_rir=str(tmp_path / "reference.npy"),
-        sample_id="rir-npm-unequal",
-        sample_rate=16000,
-    )
-    result = evaluate_rir_samples([sample], metrics=("rir_npm",))
-    assert result.score < -100.0
-    assert result.details["results"]["rir_npm"]["per_sample"][0]["alignment_support"] == "union"
-
-
-def test_rir_protocol_decay_windows_and_rt30_extrapolation() -> None:
-    sample_rate = 1000
-    edc_db = np.linspace(0.0, -60.0, 1001)
-    assert np.isclose(rir_metrics._fit_rt60(edc_db, sample_rate, 30.0), 1.0)
-
-    signal = np.zeros(2000, dtype=np.float64)
-    signal[60:100] = 0.5
-    signal[100] = 1.0
-    signal[1100] = 0.1
-    direct, reverberant = rir_metrics._drr_energies(signal, 16000, 2.5)
-    assert np.isclose(10.0 * np.log10(direct / reverberant), 30.41392685158225)
-
-    # Clarity uses [peak, peak + window), while DRR is the symmetric window.
-    clarity_direct, clarity_late = rir_metrics._clarity_energies(signal, 1000, 0.05)
-    assert np.isclose(clarity_direct, 1.0)
-    assert np.isclose(clarity_late, 0.01)
-
-
-def test_rir_spatial_correlation_uses_overlap_normalization() -> None:
-    left = np.array([0.0, 1.0, 2.0, 0.0, 0.0], dtype=np.float64)
-    right = np.array([0.0, 0.0, 1.0, 2.0, 0.0], dtype=np.float64)
-    lags, values = rir_metrics._cross_correlation(left, right, 1000, max_lag_ms=2.0)
-    expected = []
-    for lag in range(-2, 3):
-        if lag < 0:
-            x, y = left[-lag:], right[: len(right) + lag]
-        elif lag > 0:
-            x, y = left[: len(left) - lag], right[lag:]
-        else:
-            x, y = left, right
-        x = x - x.mean()
-        y = y - y.mean()
-        expected.append(np.sum(x * y) / (np.linalg.norm(x) * np.linalg.norm(y)))
-    assert np.array_equal(lags, np.arange(-2, 3))
-    assert np.allclose(values, expected)
 
 
 def test_rir_channel_branches_and_binaural_metrics(tmp_path: Path) -> None:
@@ -664,6 +601,7 @@ def test_rir_nodes_are_in_process_environment_checks() -> None:
         "rir_c80_jnd_mae",
         "rir_d50_jnd_mae",
         "rir_ts_jnd_mae",
+        "rir_iacc_mae",
         "rir_iacc_full_mae",
         "rir_iacc_early_mae",
         "rir_iacc_late_mae",
@@ -715,6 +653,61 @@ def test_rir_iso3382_metrics_cover_mono_binaural_and_multichannel(tmp_path: Path
         assert result["within_one_jnd_percent"] == pytest.approx(100.0)
         assert result["absolute_unit"] in {"seconds", "dB", "ratio", "ms"}
         assert result["jnd_threshold_value"] > 0
+
+
+def test_jnd_pass_rate_requires_every_channel_and_weights_samples_equally(tmp_path: Path) -> None:
+    # One mono match and one stereo case where only the second channel has
+    # additional late energy. The pass rate must be 1/2, not 2/3.
+    rng = np.random.default_rng(91)
+    reference = rng.normal(size=4096) * np.exp(-np.arange(4096) / 850)
+    stereo = np.column_stack([reference, reference])
+    prediction = stereo.copy()
+    prediction[1600:, 1] *= 4
+    for name, signal in (("mono", reference), ("reference", stereo), ("prediction", prediction)):
+        np.save(tmp_path / f"{name}.npy", signal)
+    mono = str(tmp_path / "mono.npy")
+    samples = [
+        RIRSample(mono, mono, sample_id="match", sample_rate=16000),
+        RIRSample(str(tmp_path / "prediction.npy"), str(tmp_path / "reference.npy"),
+                  sample_id="late", sample_rate=16000),
+    ]
+    metric = "rir_c80_jnd_mae"
+    description = describe_pipeline("rir", metric=metric)
+    report = run_task("rir", samples=samples, pipeline_id=description.pipeline_id, output_dir=str(tmp_path / "out"))
+    assert report.pipeline_id == description.pipeline_id
+    result = report.details["results"][metric]
+    assert result["passed_samples"] == 1
+    assert result["within_one_jnd_percent"] == pytest.approx(50)
+    channels = result["per_sample"][1]["channels"]
+    assert [ch["within_one_jnd"] for ch in channels] == [True, False]
+    assert result["score"] == pytest.approx(channels[1]["absolute_error"] / 4)
+
+
+def test_iso3382_parameters_on_known_energy_distributions() -> None:
+    from sure_eval.evaluation.tasks.rir.iso3382 import _parameter
+
+    # Energy fractions of 4/6, 1/6, 1/6 at onset and the two split points.
+    x = np.zeros(200)
+    x[[0, 50, 80]] = [2, 1, 1]
+    assert _parameter(x, 1000, "d50") == pytest.approx(4 / 6)
+    assert _parameter(x, 1000, "c80") == pytest.approx(10 * np.log10(5))
+    assert _parameter(x, 1000, "ts") == pytest.approx(130 / 6)
+    t = np.arange(1001) / 1000
+    remaining = 10 ** (-6 * t)
+    assert _parameter(np.sqrt(-np.diff(remaining, append=0)), 1000, "edt") == pytest.approx(1)
+
+
+def test_rir_legacy_iacc_pipeline_replays_exact_id(tmp_path: Path) -> None:
+    path = tmp_path / "pair.npy"
+    tone = np.arange(64, dtype=float) % 11
+    np.save(path, np.column_stack([tone, tone]))
+    sample = RIRSample(str(path), str(path), sample_rate=16000, sample_id="legacy")
+    legacy = "rir.any.rir_iacc_mae.rir_iacc_mae_v1"
+    report = run_task("rir", samples=[sample], pipeline_id=legacy, output_dir=str(tmp_path / "legacy"))
+    assert report.pipeline_id == legacy
+    assert report.metric == "rir_iacc_mae"
+    assert report.score == 0
+    assert report.computation_node_ids == ("scoring/rir_iacc_mae",)
 
 
 def test_rir_iso3382_routes_describe_and_preserve_jnd_details() -> None:
@@ -805,7 +798,7 @@ def test_rir_report_preserves_geometry_and_truncation_inputs(tmp_path: Path) -> 
     assert row["channel_layout"] == "binaural_lr"
     assert row["channel_count"] == 2
     assert (row["prediction_samples"], row["reference_samples"], row["paired_samples"]) == (2048, 4096, 2048)
-    assert row["length_policy"] == "acoustic_truncate_to_shorter; npm_union_support"
+    assert row["length_policy"] == "truncate_to_shorter"
     assert report.details["results"]["rir_npm"]["score"] < -100
 
 

@@ -144,6 +144,9 @@ def run_metric_pipeline(
     output_dir: Path = typer.Option(..., "--output-dir", help="Expected output directory"),
     ref_file: Optional[str] = typer.Option(None, "--ref-file", help="Reference key-text file"),
     hyp_file: Optional[str] = typer.Option(None, "--hyp-file", help="Hypothesis key-text file"),
+    sessions_file: Optional[str] = typer.Option(
+        None, "--sessions-file", help="Session metadata JSON (EAR-1 sessions.json)"
+    ),
     src_file: Optional[str] = typer.Option(None, "--src-file", help="Source key-text file"),
     prompt_jsonl: Optional[str] = typer.Option(
         None, "--prompt-jsonl", help="SLU prompt JSONL file"
@@ -152,10 +155,10 @@ def run_metric_pipeline(
         None, "--label-spec", help="Classification label spec path or id"
     ),
     reference_jsonl: Optional[str] = typer.Option(
-        None, "--reference-jsonl", help="KWS/VAD/DOA reference JSONL"
+        None, "--reference-jsonl", help="KWS/VAD/DOA/full-duplex reference JSONL"
     ),
     sample_output: Optional[str] = typer.Option(
-        None, "--sample-output", help="KWS/VAD/SV/DOA model output JSONL"
+        None, "--sample-output", help="KWS/VAD/SV/DOA/full-duplex model output JSONL"
     ),
     dimension: Optional[str] = typer.Option(
         None, "--dimension", help="Canonical DOA dimension: 2d or 3d"
@@ -197,6 +200,11 @@ def run_metric_pipeline(
     samples_jsonl: Optional[str] = typer.Option(
         None, "--samples-jsonl", help="TTS/TTA/VC/SE/TSE/RIR samples JSONL file"
     ),
+    timing_jsonl: Optional[str] = typer.Option(
+        None,
+        "--timing-jsonl",
+        help="Model-produced timing sidecar consumed by the ASR rtf route",
+    ),
     device: str = typer.Option(
         "cuda", "--device", help="Device passed to audio model runtime builders"
     ),
@@ -222,6 +230,7 @@ def run_metric_pipeline(
             output_dir=str(output_dir),
             ref_file=ref_file,
             hyp_file=hyp_file,
+            sessions_file=sessions_file,
             src_file=src_file,
             prompt_jsonl=prompt_jsonl,
             label_spec=label_spec,
@@ -241,6 +250,7 @@ def run_metric_pipeline(
             include_roc=include_roc,
             match_tolerance_sec=match_tolerance_sec,
             samples_jsonl=samples_jsonl,
+            timing_jsonl=timing_jsonl,
             device=device,
             cache_dir=cache_dir,
         )
@@ -271,10 +281,16 @@ def run_metric_pipeline(
     table.add_row("task", summary["task"])
     table.add_row("metric", summary["metric"])
     table.add_row("score", _format_score(summary["score"]))
+    if summary["task"] == "FULL_DUPLEX":
+        for field in ("sample_count", "score_is_measured", "measurement_protocol_status"):
+            table.add_row(field, str(summary[field]))
     table.add_row("pipeline_id", summary["pipeline_id"])
     table.add_row("report", summary["report_path"])
     table.add_row("pipeline_description", summary["pipeline_description_path"])
     console.print(table)
+    if summary["task"] == "FULL_DUPLEX":
+        for warning in summary.get("warnings", []):
+            console.print("Warning:", warning, style="yellow", markup=False)
 
 
 def _print_error(exc: Exception, *, json_output: bool) -> None:

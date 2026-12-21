@@ -4,7 +4,7 @@ stage: scoring
 language_sensitive: false
 input_schema: rir_samples_jsonl
 output_schema: rir_ts_jnd_mae_score
-implementation: sure_eval.evaluation.tasks.rir.metrics.rir_ts_jnd_mae
+implementation: sure_eval.evaluation.tasks.rir.iso3382.rir_ts_jnd_mae
 metric: rir_ts_jnd_mae
 backend: scipy-rir
 internal_stages: [audio_load, direct_onset, octave_band_filter, centre_time_fit, jnd_normalization, mean_aggregation]

@@ -5,11 +5,10 @@ Rows use `prediction_rir` and `reference_rir` paths and align by `sample_id`.
 The audio files may be WAV/FLAC or NumPy `.npy`/`.npz` arrays. NumPy arrays
 must provide `sample_rate` in the row because they do not carry an embedded
 rate. The files must have matching sample rates and channel counts; spatial
-metrics require at least two channels. NPM searches one common lag within
-`+/-256` samples over the full union support. Acoustic metrics independently
-start each prediction/reference channel 2.5 ms before its strongest impulse,
-then use their shared duration; spatial metrics keep the original channel
-timing. Rows must refer to the same
+metrics require at least two channels. Each pair is truncated to the shorter
+file before scoring. NPM searches one common lag within +/-256 samples;
+acoustic metrics begin each channel near its own strongest impulse; spatial
+metrics use the channel signals as provided. Rows must refer to the same
 source, room, microphone positions, and channel order. Each metric averages
 its per-sample scores with equal weight. Every `per_sample` entry records
 reference-side and prediction-side values with the unit. Multi-channel
@@ -25,8 +24,8 @@ diagnostic can be undefined. Reports retain input paths, effective sample
 rate, channel layout/count, geometry metadata, original lengths, and the
 paired length in `details.rows`.
 
-The acoustic shared-duration policy measures only the common duration; it does
-not penalize a missing tail. ITD and DOA retain the fixed +/-1 ms search window, including
+The truncation policy measures only the shared duration; it does not penalize
+a missing tail. ITD and DOA retain the fixed +/-1 ms search window, including
 for microphone arrays. Array delays outside that window are not supported by
 this protocol and the reported angle is not a general array-localization
 estimate. Choose recordings compatible with these limits before comparing
@@ -46,7 +45,7 @@ used when it is omitted.
 | Metric | Meaning | Direction |
 |---|---|---|
 | `rir_npm` | normalized projection misalignment in dB | lower is better |
-| `rt30_mae` | RT30 error in seconds, with the -5 to -35 dB EDC slope extrapolated to 60 dB | lower is better |
+| `rt30_mae` | measured 30 dB decay-time error in seconds | lower is better |
 | `rt60_mae` | absolute RT60 error in seconds | lower is better |
 | `rir_drr_mae` | direct-to-reverberant ratio error in dB | lower is better |
 | `rir_c50_mae` | C50 error in dB | lower is better |
@@ -58,7 +57,8 @@ used when it is omitted.
 | `rir_c80_jnd_mae` | C80 error divided by 1 dB (`x_jnd`) | lower is better |
 | `rir_d50_jnd_mae` | D50 error divided by 0.05 (`x_jnd`) | lower is better |
 | `rir_ts_jnd_mae` | centre-time error divided by 10 ms (`x_jnd`) | lower is better |
-| `rir_iacc_full_mae` | full-window interaural cross-correlation coefficient error in a +/-1 ms window; `iacc`, `rir_iacc`, and `rir_iacc_mae` are compatibility selectors | lower is better |
+| `rir_iacc_mae` | compatibility alias for full-window IACC error | lower is better |
+| `rir_iacc_full_mae` | full-window interaural cross-correlation coefficient error in a +/-1 ms window | lower is better |
 | `rir_iacc_early_mae` | IACC from the ch0 direct peak through 80 ms | lower is better |
 | `rir_iacc_late_mae` | IACC after the ch0 direct peak plus 80 ms | lower is better |
 | `rir_itd_mae` | interaural time difference error in ms in a +/-1 ms window | lower is better |
@@ -75,38 +75,72 @@ rir.any.multi.rir_npm.rir_npm_v1__rt30_mae.rt30_mae_v1__rt60_mae.rt60_mae_v1__ri
 The bundle's top-level `score` is `rir_npm`; all metric scores are in
 `details.results`. This is a reporting convention, not a combined score.
 
-## ISO 3382 EDT and JND routes
+## Optional early decay and JND metrics
 
-`rir_edt_m_mae` follows the leaderboard protocol: detect the first broadband
-sample within 20 dB of the peak, filter at 500 Hz and 1 kHz with a zero-phase
-Butterworth octave-band filter, fit the initial 0 to -10 dB Schroeder decay,
-extrapolate to 60 dB, average the two band values per channel, and report
-seconds of absolute error. `rir_edt_broadband_mae` is an optional strict atomic
-route. It performs the same decay fit on the full-band signal with one
-broadband onset shared by the RIR's channels and does not apply a JND threshold. It is not part of the
-leaderboard or JND bundle because some measured RIRs cross -10 dB within fewer
-than four samples, which is insufficient for a meaningful broadband EDT fit.
+The six new routes accept one or more channels. Select them by metric name or
+exact ID. The default seven metrics and all existing scores are unchanged.
+Saved configurations including `rir.any.rir_iacc_mae.rir_iacc_mae_v1` still
+run with the original implementation. Historical main-branch scores need
+no migration. To add new columns, score the same paired RIR files and join
+the results by `sample_id`.
 
-The four `*_jnd_mae` routes use the informative BS EN ISO 3382-1:2009 Annex A
-Table A.1 thresholds: EDT 5% of the reference EDT, C80 1 dB, D50 0.05, and Ts
-10 ms. Each route reports a dimensionless mean error in `x_jnd`, plus
-`absolute_mae`, `mean_jnd`, `within_one_jnd_percent`, `valid_samples`, and
-`total_samples` in its result details. All four routes support one or more
-channels. Channel errors are averaged; a sample counts as within one JND only
-when every channel passes. This channel aggregation and pass-rate definition
-are benchmark rules, not ISO-prescribed auditorium reporting.
+```text
+rir.any.rir_edt_m_mae.rir_edt_m_mae_v1
+rir.any.rir_edt_broadband_mae.rir_edt_broadband_mae_v1
+rir.any.rir_edt_jnd_mae.rir_edt_jnd_mae_v1
+rir.any.rir_c80_jnd_mae.rir_c80_jnd_mae_v1
+rir.any.rir_d50_jnd_mae.rir_d50_jnd_mae_v1
+rir.any.rir_ts_jnd_mae.rir_ts_jnd_mae_v1
+```
 
-The standard's frequency averaging is retained for all four JND parameters:
-500 Hz and 1 kHz are averaged per channel. The implementation uses a sixth
-order Butterworth prototype and zero-phase filtering; IEC 61260 certification,
-measured background levels, source calibration, and auditorium measurement
-conditions are not claimed. Existing `rir_edc_mae` remains an energy-curve
-error in dB and must not be interpreted as EDT.
+For each RIR, the first broadband sample within 20 dB of its peak sets a
+shared onset across channels. For each channel, the octave routes measure the
+parameter in two bands (500 Hz and 1 kHz) and average the values before
+comparing prediction and reference. They use a sixth-order Butterworth
+prototype and forward-backward filtering. Install `sure-evaluation[audio]`
+for SciPy and SoundFile. The upper band edge must be below Nyquist.
 
-The JND routes are the ISO-parameter benchmark subset. The base `rir_c50_mae`
-and `rir_c80_mae` routes are broadband Rec-BIR comparison metrics, while NPM,
-DRR, EDC, and the spatial metrics are model-evaluation extensions; none of
-these routes is a complete ISO 3382 auditorium measurement report.
+EDT is −60 divided by the slope in dB/s fitted from onset through the first
+−10 dB crossing of the normalized Schroeder energy decay curve. Both EDT MAEs
+average absolute errors in seconds. The broadband route skips filtering.
+A fit requires at least five points including the crossing. The existing
+EDC error measures a curve difference in dB.
+
+| Parameter | Measurement from onset | One JND |
+| --- | --- | --- |
+| EDT | Octave-band EDT in seconds | 5% of the channel's reference EDT |
+| C80 | 10 log10 of energy before 80 ms divided by energy from 80 ms onward | 1 dB |
+| D50 | Energy before 50 ms divided by total energy | 0.05 |
+| Ts | Energy-weighted mean time in ms | 10 ms |
+
+Thresholds follow ISO 3382-1:2009, informative Annex A, Table A.1.
+The channel and pass-rate rules below are benchmark conventions. This
+comparison does not establish compliance with auditorium measurement,
+noise compensation or IEC 61260 filter requirements.
+
+Each channel's absolute error is divided by its own threshold. Scores
+average channels within each sample and then weight samples equally.
+Lower is better. Each result includes `absolute_mae`, `absolute_unit`,
+`mean_jnd`, `passed_samples`, `valid_samples`, `total_samples` and
+`within_one_jnd_percent`. The percentage is 100 times the fraction of
+samples where **all channels** meet that parameter's threshold. Higher
+is better. Undefined values fail the selected route, so every successful
+run includes all requested samples. For RIRs shorter than 80 ms, omit C80.
+
+Select the four JND metrics together with
+
+```bash
+sure-eval metric describe rir --metrics rir_edt_jnd_mae,rir_c80_jnd_mae,rir_d50_jnd_mae,rir_ts_jnd_mae --output jnd.json
+```
+
+The bundle reports the first metric (EDT JND) at the top level. Read
+`details.results` for each parameter and its independent pass rate.
+
+```text
+rir.any.multi.rir_edt_jnd_mae.rir_edt_jnd_mae_v1__rir_c80_jnd_mae.rir_c80_jnd_mae_v1__rir_d50_jnd_mae.rir_d50_jnd_mae_v1__rir_ts_jnd_mae.rir_ts_jnd_mae_v1
+```
+
+## Existing RIR bundles
 
 For cross-channel base evaluation, the curated bundle is:
 

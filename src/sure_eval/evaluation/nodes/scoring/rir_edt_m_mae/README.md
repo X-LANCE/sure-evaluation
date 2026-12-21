@@ -8,8 +8,8 @@ measurement report.
 
 ## Task Scenarios
 
-- `rir/any/rir_edt_m_mae` selects this atomic scoring node.
-- It is part of the RIR ISO-parameter metric set and leaderboard bundle.
+- `rir.any.rir_edt_m_mae.rir_edt_m_mae_v1` selects this atomic scoring node.
+- Select it separately to report absolute EDT error in seconds.
 
 ## Input
 
@@ -21,7 +21,7 @@ measurement report.
 
 - Schema: `rir_edt_m_mae_score`.
 - Lower is better; the score unit is seconds.
-- Details retain both frequency bands, per-channel prediction/reference EDT,
+- Details retain the band centres, per-channel prediction/reference EDT,
   and absolute errors.
 
 ## Versioned Computation
@@ -41,11 +41,11 @@ measurement report.
 
 ## Source and References
 
-- Local implementation: `sure_eval.evaluation.tasks.rir.metrics`.
+- Local implementation: `sure_eval.evaluation.tasks.rir.iso3382`.
 - Protocol note: `docs/tasks/rir.md` and the RIR leaderboard ISO 3382 analysis.
 
 ## Limitations
 
-The frequency and channel averaging rules are benchmark conventions. The
+The channel averaging rule is a benchmark convention. The
 filter is not claimed IEC 61260 certified, and no background-noise correction,
 source calibration, or auditorium measurement certification is provided.

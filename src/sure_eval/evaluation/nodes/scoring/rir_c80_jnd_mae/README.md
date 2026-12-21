@@ -8,7 +8,7 @@ complete auditorium measurement report.
 
 ## Task Scenarios
 
-- `rir/any/rir_c80_jnd_mae` selects this atomic scoring node.
+- `rir.any.rir_c80_jnd_mae.rir_c80_jnd_mae_v1` selects this atomic scoring node.
 - The node is also available in the RIR ISO 3382 JND metric set.
 
 ## Input
@@ -41,7 +41,7 @@ complete auditorium measurement report.
 
 ## Source and References
 
-- Local implementation: `sure_eval.evaluation.tasks.rir.metrics`.
+- Local implementation: `sure_eval.evaluation.tasks.rir.iso3382`.
 - Threshold: BS EN ISO 3382-1:2009 Annex A Table A.1, applied as a benchmark
   comparison rule.
 

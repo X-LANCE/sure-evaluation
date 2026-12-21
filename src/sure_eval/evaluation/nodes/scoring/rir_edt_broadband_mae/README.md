@@ -7,7 +7,7 @@ comparison diagnostic and is distinct from ISO octave-band EDT.
 
 ## Task Scenarios
 
-- `rir/any/rir_edt_broadband_mae` selects this atomic scoring node.
+- `rir.any.rir_edt_broadband_mae.rir_edt_broadband_mae_v1` selects this atomic scoring node.
 - It is optional and is not part of the leaderboard ISO JND bundle.
 
 ## Input
@@ -37,9 +37,8 @@ comparison diagnostic and is distinct from ISO octave-band EDT.
 
 ## Source and References
 
-- Local implementation: `sure_eval.evaluation.tasks.rir.metrics`.
-- The companion `rir_edt_m_mae` route follows the RIR leaderboard's octave-band
-  benchmark protocol.
+- Local implementation: `sure_eval.evaluation.tasks.rir.iso3382`.
+- The companion `rir_edt_m_mae` route uses octave bands.
 
 ## Limitations
 

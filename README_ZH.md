@@ -186,9 +186,9 @@ node-local 虚拟环境只保留在本地，不会进入安装包或 Git。
 |:--|:--|:--|
 | ASR | WER、CER、MER | [ASR](docs/tasks/asr.md) |
 | S2TT | BLEU、BLEU-char、chrF、XCOMET-XL、BLEURT-20 | [S2TT](docs/tasks/s2tt.md) |
-| SD | DER | [SD](docs/tasks/sd.md) |
+| SD | DER（MeetEval；EAR-1 官方评分） | [SD](docs/tasks/sd.md) |
 | SV | EER、minDCF | [SV](docs/tasks/sv.md) |
-| SA-ASR | cpWER，DER 伴随结果 | [SA-ASR](docs/tasks/sa_asr.md) |
+| SA-ASR | cpWER，DER 伴随结果；cpCER（EAR-1，中文） | [SA-ASR](docs/tasks/sa_asr.md) |
 | TTS | CER、WER、说话人相似度、DNSMOS、WV-MOS、UTMOS、KOMOS（韩语） | [TTS](docs/tasks/tts.md) |
 | TTA | FAD、FD、KL、IS、CLAP score、AudioBox Aesthetics CE/CU/PC/PQ | [TTA](docs/tasks/tta.md) |
 | VC | CER、WER、说话人相似度、DNSMOS、WV-MOS、UTMOS | [VC](docs/tasks/vc.md) |
@@ -196,10 +196,12 @@ node-local 虚拟环境只保留在本地，不会进入安装包或 Git。
 | RIR estimation | NPM、RT30/RT60 MAE、DRR/C50/C80/EDC、倍频带与宽带 EDT、ISO 3382 EDT/C80/D50/Ts JND、IACC 全窗/早期/晚期、ITD/ILD/IPD/DOA 误差 | [RIR estimation](docs/tasks/rir.md) |
 | TSE | SI-SDR、说话人相似度、DNSMOS、WV-MOS、UTMOS、CER、WER | [TSE](docs/tasks/tse.md) |
 | Classification / SER / GR | Accuracy | [Classification](docs/tasks/classification.md) |
-| SLU | Accuracy | [SLU](docs/tasks/slu.md) |
+| SLU | Accuracy、LLM Judge | [SLU](docs/tasks/slu.md) |
 | KWS | 固定 FA/hour 下逐词 recall、Macro recall（默认 0.1 次/小时）、触发延时，可选 ROC/AUC | [KWS](docs/tasks/kws.md) |
 | VAD | F1、false alarm、miss、NIST DCF、ROC AUC | [VAD](docs/tasks/vad.md) |
+| FULL_DUPLEX | 从已保存的对话时间轴计算 IRD、FSED、ERT、EIT | [全双工时序评估](docs/tasks/full_duplex.md) |
 | DOA | MAE、RMSE、阈值准确率、定位 precision/recall/F1 | [DOA](docs/tasks/doa.md) |
+| MER | 静态与 0.5 秒动态效价唤醒度 RMSE、MAE、PCC、R2、CCC | [MER](docs/tasks/mer.md) |
 | LID | 语种标签准确率 | [LID](docs/tasks/lid.md) |
 
 每份任务指南都会说明输入 contract、已注册 metric、精确 pipeline ID、节点和
