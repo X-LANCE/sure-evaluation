@@ -1,0 +1,16 @@
+task: MMBench
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.mmbench.pipeline.evaluate_mmbench_files
+default_metric: circular_accuracy
+supported_metrics: [circular_accuracy]
+input_contracts:
+  vision_samples:
+    purpose: MMBench_CircularEval_accuracy
+    required_roles: [samples_jsonl, predictions_jsonl, groups_jsonl]
+    optional_roles: []
+    row_format: vision_samples_predictions_and_groups_jsonl
+    alignment_key: sample_id
+    aggregation: complete_group_circular_accuracy
+    main_report: true
+pipeline_nodes:
+  - scoring/mmbench_circular

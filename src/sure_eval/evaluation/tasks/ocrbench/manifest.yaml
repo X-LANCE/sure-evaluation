@@ -1,0 +1,15 @@
+task: OCRBench
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.ocrbench.pipeline.evaluate_ocrbench_files
+default_metric: ocrbench_score
+supported_metrics: [ocrbench_score]
+input_contracts:
+  vision_samples:
+    purpose: OCRBench_test_score
+    required_roles: [samples_jsonl, predictions_jsonl]
+    optional_roles: []
+    row_format: vision_samples_jsonl_plus_predictions_jsonl
+    alignment_key: sample_id
+    aggregation: multi_reference_ocr_accuracy
+    main_report: true
+pipeline_nodes: [scoring/ocrbench_score]

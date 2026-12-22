@@ -1,0 +1,16 @@
+id: conversion/vision_mme_test
+version: v1
+# Shared visual question answering family; the scoring task is mme.
+task: vqa
+metric: mme_accuracy
+source_format: huggingface_parquet
+target_format: vision_samples_jsonl
+source_dataset: lmms-lab-encoder/MME
+config: default
+split: test
+scripts:
+  convert: src/sure_eval/evaluation/conversion/vision_mme_test/convert.py
+affects_metric: true
+notes:
+  - Preserves the 1187 two-question MME pair groups for later ACC+ scoring.
+  - Materializes embedded images with SHA256 deduplication.

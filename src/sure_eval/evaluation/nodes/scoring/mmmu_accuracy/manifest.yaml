@@ -1,0 +1,16 @@
+id: scoring/mmmu_accuracy
+version: v2
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: mmmu_accuracy_report
+implementation: sure_eval.evaluation.nodes.scoring.mmmu_accuracy.node
+metrics:
+  - accuracy
+reported_fields:
+  - accuracy
+  - subject_scores
+  - domain_scores
+  - question_type_scores
+  - truncated_predictions
+  - per_sample

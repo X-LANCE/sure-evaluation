@@ -1,0 +1,13 @@
+task: MMMU
+language_sensitive: false
+routes:
+  -
+    metric: accuracy
+    pipeline_id: mmmu.any.accuracy.conversion_vision_mmmu_validation_v1.mmmu_accuracy_v2
+    nodes:
+      - scoring/mmmu_accuracy
+    computation_nodes:
+      - conversion/vision_mmmu_validation
+      - scoring/mmmu_accuracy
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.mmmu.pipeline.evaluate_mmmu_files

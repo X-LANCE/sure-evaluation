@@ -103,3 +103,76 @@ def test_gstar_norm_operates_on_key_text_files_only(tmp_path: Path) -> None:
     assert trace.details["input_schema"] == "key_text_files"
     assert trace.details["output_schema"] == "key_text_files"
     assert Path(normalized_files.ref_file).read_text(encoding="utf-8") == "utt1\tHELLO WORLD\n"
+
+
+def test_mmbench_source_three_round_meta_option_is_repaired() -> None:
+    from sure_eval.evaluation.conversion.vision_mmbench_en_dev.convert import (
+        _infer_circular_layout,
+    )
+
+    choices = ["first", "second", "third", "All above are not right"]
+    layout = _infer_circular_layout(
+        [
+            choices,
+            [choices[2], choices[0], choices[1], choices[3]],
+            [choices[1], choices[2], choices[0], choices[3]],
+        ],
+        choices,
+        base_id=1009,
+    )
+
+    assert layout["complete"] is True
+    assert layout["expected_round_count"] == 3
+    assert layout["repair"]["type"] == "source_three_round_meta_option"
+
+
+def test_mmbench_ordinary_four_option_three_round_group_remains_incomplete() -> None:
+    from sure_eval.evaluation.conversion.vision_mmbench_en_dev.convert import (
+        _infer_circular_layout,
+    )
+
+    choices = ["first", "second", "third", "ordinary fourth option"]
+    layout = _infer_circular_layout(
+        [
+            choices,
+            [choices[2], choices[0], choices[1], choices[3]],
+            [choices[1], choices[2], choices[0], choices[3]],
+        ],
+        choices,
+        base_id=34,
+    )
+
+    assert layout["complete"] is False
+    assert layout["expected_round_count"] == 4
+    assert layout["repair"]["type"] == "unresolved_incomplete_source_group"
+
+
+def test_cvbench_answer_parser_accepts_parenthesized_letter() -> None:
+    from sure_eval.evaluation.conversion.vision_common.cvbench import _parse_answer
+
+    assert _parse_answer("(F)", Path("cvbench.parquet"), 0) == "F"
+
+
+def test_mathvista_duplicate_choice_answer_is_preserved() -> None:
+    from sure_eval.evaluation.conversion.vision_mathvista_testmini.convert import (
+        _matching_choice_indices,
+    )
+
+    assert _matching_choice_indices("18", ["9", "12", "18", "18"]) == [2, 3]
+
+
+def test_ocrbench_references_require_nonempty_strings() -> None:
+    from sure_eval.evaluation.conversion.vision_ocrbench_test.convert import _references
+
+    assert _references(["first", "second"], Path("ocrbench.parquet"), 0) == [
+        "first",
+        "second",
+    ]
+
+
+def test_chartqa_answer_kind_separates_numeric_and_text() -> None:
+    from sure_eval.evaluation.conversion.vision_chartqa_test.convert import _answer_kind
+
+    assert _answer_kind("21.6") == ("numeric", 21.6)
+    assert _answer_kind("No") == ("yes_no", None)
+    assert _answer_kind("United States") == ("text", None)

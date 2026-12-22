@@ -1,0 +1,15 @@
+task: ChartQA
+language_sensitive: false
+canonical_entry: sure_eval.evaluation.tasks.chartqa.pipeline.evaluate_chartqa_files
+default_metric: relaxed_accuracy
+supported_metrics: [relaxed_accuracy]
+input_contracts:
+  vision_samples:
+    purpose: ChartQA_test_relaxed_accuracy
+    required_roles: [samples_jsonl, predictions_jsonl]
+    optional_roles: []
+    row_format: vision_samples_jsonl_plus_predictions_jsonl
+    alignment_key: sample_id
+    aggregation: relaxed_numeric_and_text_accuracy
+    main_report: true
+pipeline_nodes: [scoring/chartqa_relaxed]

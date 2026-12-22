@@ -28,6 +28,8 @@ ROLE_TO_CLI_ARG = {
     "wekws_frame_score_file": "wekws_frame_score_file",
     "keyword": "keyword",
     "samples_jsonl": "samples_jsonl",
+    "predictions_jsonl": "predictions_jsonl",
+    "groups_jsonl": "groups_jsonl",
     "sessions": "sessions_file",
     "timing_jsonl": "timing_jsonl",
 }
@@ -45,6 +47,9 @@ ENVIRONMENT_NOTE = (
 )
 
 AUDIO_SAMPLE_TASKS = {"tts", "vc", "se", "speech_enhancement", "tse", "tta", "rir"}
+VISION_TASKS = {
+    "mme", "mmbench", "mmmu", "mathvista", "ocrbench", "docvqa", "chartqa", "cvbench_2d", "cvbench_3d"
+}
 SE_TASKS = {"se", "speech_enhancement"}
 SE_DEFAULT_METRICS = ("si-sdr", "stoi", "pesq", "dnsmos", "wv-mos", "utmos")
 SV_DEFAULT_METRICS = ("eer", "min_dcf")
@@ -419,10 +424,13 @@ def run_pipeline_spec(
     include_roc: bool | None = None,
     match_tolerance_sec: float | None = None,
     samples_jsonl: str | None = None,
+    predictions_jsonl: str | None = None,
+    groups_jsonl: str | None = None,
     sessions_file: str | None = None,
     timing_jsonl: str | None = None,
     device: str = "cuda",
     cache_dir: str | None = None,
+    require_complete_profile: bool = False,
 ) -> dict[str, Any]:
     """Validate a pipeline spec and execute it through ``scripts.run_task``."""
 
@@ -458,9 +466,13 @@ def run_pipeline_spec(
         "wekws_frame_score_file": wekws_frame_score_file,
         "keyword": keyword,
         "samples_jsonl": samples_jsonl,
+        "predictions_jsonl": predictions_jsonl,
+        "groups_jsonl": groups_jsonl,
         "sessions_file": sessions_file,
         "timing_jsonl": timing_jsonl,
     }
+    if task in VISION_TASKS and require_complete_profile:
+        cli_values["require_complete_profile"] = True
     if task != "doa":
         for key in (
             "dimension",
@@ -478,9 +490,10 @@ def run_pipeline_spec(
                            "match_tolerance_sec": match_tolerance_sec}.items():
             if value is not None:
                 kwargs[key] = value
-    uses_audio_samples = task in AUDIO_SAMPLE_TASKS or "samples_jsonl" in (
-        pipeline.get("required_roles") or ()
-    )
+    # ``samples_jsonl`` is also the canonical input role for vision tasks;
+    # only the explicitly audio sample tasks should enter the audio loader
+    # branch below.
+    uses_audio_samples = task in AUDIO_SAMPLE_TASKS
     if uses_audio_samples:
         kwargs.update(
             _audio_sample_kwargs(
@@ -505,6 +518,13 @@ def run_pipeline_spec(
         "environment_note": ENVIRONMENT_NOTE,
         "node_config_paths": _node_config_paths(pipeline),
     }
+    profile_validation = report.details.get("profile_validation")
+    if isinstance(profile_validation, dict):
+        summary["profile_complete"] = bool(profile_validation.get("complete"))
+        if not profile_validation.get("complete"):
+            issues = list(profile_validation.get("issues") or ())
+            summary["profile_issues"] = issues
+            summary["warning"] = "Incomplete benchmark profile: " + "; ".join(issues)
     if task == "full_duplex":
         selected_result = report.details["results"][report.metric]
         sample_count = selected_result["sample_count"]
@@ -632,6 +652,46 @@ def _describe_kwargs(
         return {"pipeline_id": pipeline_id} if pipeline_id else {}
     if task == "slu":
         kwargs = {"metric": metric or "accuracy"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "mme":
+        kwargs = {"metric": metric or "acc"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "mmbench":
+        kwargs = {"metric": metric or "circular_accuracy"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "mmmu":
+        kwargs = {"metric": metric or "accuracy"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task in {"cvbench_2d", "cvbench_3d"}:
+        kwargs = {"metric": metric or "accuracy"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "mathvista":
+        kwargs = {"metric": metric or "accuracy"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "ocrbench":
+        kwargs = {"metric": metric or "ocrbench_score"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "docvqa":
+        kwargs = {"metric": metric or "anls"}
+        if pipeline_id:
+            kwargs["pipeline_id"] = pipeline_id
+        return kwargs
+    if task == "chartqa":
+        kwargs = {"metric": metric or "relaxed_accuracy"}
         if pipeline_id:
             kwargs["pipeline_id"] = pipeline_id
         return kwargs

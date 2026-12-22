@@ -1,0 +1,23 @@
+task: MME
+language_sensitive: false
+routes:
+  -
+    metric: acc
+    pipeline_id: mme.any.acc.conversion_vision_mme_test_v1.mme_accuracy_v2
+    nodes:
+      - scoring/mme_accuracy
+    computation_nodes:
+      - conversion/vision_mme_test
+      - scoring/mme_accuracy
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.mme.pipeline.evaluate_mme_files
+  -
+    metric: acc_plus
+    pipeline_id: mme.any.acc_plus.conversion_vision_mme_test_v1.mme_accuracy_v2
+    nodes:
+      - scoring/mme_accuracy
+    computation_nodes:
+      - conversion/vision_mme_test
+      - scoring/mme_accuracy
+    input_contract: vision_samples
+    executor: sure_eval.evaluation.tasks.mme.pipeline.evaluate_mme_files

@@ -1,0 +1,22 @@
+id: scoring/chartqa_relaxed
+version: v2
+stage: scoring
+language_sensitive: false
+input_schema: vision_samples_and_predictions
+output_schema: chartqa_relaxed_accuracy_report
+implementation: sure_eval.evaluation.nodes.scoring.chartqa_relaxed.node
+metrics:
+  - relaxed_accuracy
+reported_fields:
+  - accuracy
+  - accuracy_100
+  - numeric_accuracy
+  - text_accuracy
+  - yes_no_accuracy
+  - source_type_scores
+  - answer_kind_scores
+  - invalid_predictions
+  - truncated_predictions
+  - per_sample
+notes:
+  - Numeric answers use a five percent relative tolerance; yes/no answers use shared yes/no extraction; text answers extract the final answer segment before normalized exact matching.
