@@ -13,6 +13,7 @@ second vocabulary.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -72,6 +73,7 @@ class TextPrediction:
     protocol: str = ""
     usage: dict[str, Any] = field(default_factory=dict)
     runtime: dict[str, Any] = field(default_factory=dict)
+    latency_ms: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -173,12 +175,21 @@ def read_text_predictions_jsonl(path: str | Path) -> list[TextPrediction]:
         finish_reason = prediction.get("finish_reason", "")
         if not isinstance(finish_reason, str):
             _fail(line_no, "prediction.finish_reason must be a string when present")
-        model = row.get("model", "")
+        # Accept the vision chain's ``model_id`` as an alias for ``model`` so
+        # harness adapters can share one vocabulary without forking the reader.
+        model = row.get("model", row.get("model_id", ""))
         protocol = row.get("protocol", "")
         if not isinstance(model, str) or not isinstance(protocol, str):
             _fail(line_no, "model and protocol must be strings when present")
         usage = _object(row.get("usage"), "usage", line_no)
         runtime = _object(row.get("runtime"), "runtime", line_no)
+        latency_ms = row.get("latency_ms")
+        if latency_ms is not None and (
+            isinstance(latency_ms, bool)
+            or not isinstance(latency_ms, (int, float))
+            or not math.isfinite(float(latency_ms))
+        ):
+            _fail(line_no, "latency_ms must be a finite number when present")
 
         predictions.append(
             TextPrediction(
@@ -190,6 +201,7 @@ def read_text_predictions_jsonl(path: str | Path) -> list[TextPrediction]:
                 protocol=protocol,
                 usage=usage,
                 runtime=runtime,
+                latency_ms=float(latency_ms) if latency_ms is not None else None,
                 metadata=_metadata(row.get("metadata"), line_no),
             )
         )

@@ -289,6 +289,25 @@ _DIAGNOSE = {
     "rouge_l": _summary,
 }
 
+# Maps text-only outcomes onto the vision chain's shared ``reason`` vocabulary so a
+# downstream dashboard can compare the two chains on common failure modes. Text-only
+# outcomes (instructions, retrieval, summarization, ...) fall back to the outcome name.
+_REASON_BY_OUTCOME = {
+    "strict_correct": "choice_match",
+    "correct_with_formatting": "choice_match",
+    "wrong_choice": "choice_mismatch",
+    "outside_choice_set": "choice_mismatch",
+    "ambiguous_choice": "ambiguous_choice",
+    "unparsed_choice": "invalid_answer",
+    "empty_answer": "invalid_answer",
+    "unparseable_reasoning": "invalid_answer",
+    "correct_number": "numeric_match",
+    "wrong_number": "numeric_mismatch",
+    "unparsed_number": "invalid_answer",
+    "truncated": "truncated_response",
+    "inference_error": "inference_error",
+}
+
 
 def scored_items(ref_file, hyp_file, metric, scorer):
     refs, hyps = read_rows(ref_file), read_rows(hyp_file)
@@ -319,7 +338,9 @@ def scored_items(ref_file, hyp_file, metric, scorer):
         elif state != "present":
             outcome = state
             checks = dict.fromkeys(checks)
+        reason = _REASON_BY_OUTCOME.get(outcome, outcome)
         diagnostic = {
+            "reason": reason,
             "outcome": outcome,
             "checks": {"answer_present": state == "present" and not truncated, **checks},
             "evidence": {

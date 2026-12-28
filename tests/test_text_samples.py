@@ -141,13 +141,30 @@ def test_at_output_budget_is_judged_truncated(tmp_path):
     assert row["correct"] is False
 
 
-@pytest.mark.parametrize("text", ["20%", "1e3", r"\boxed{4}"])
+@pytest.mark.parametrize("text", [r"\boxed{4}"])
 def test_numeric_unsupported_notation_is_unparsed(tmp_path, text):
     report = _score_numeric(tmp_path, text)
     row = report.details["items"][0]
     assert row["correct"] is False
     assert row["extracted"] is None
     assert row["verifier"]["outcome"] == "unparsed_number"
+
+
+@pytest.mark.parametrize(
+    ("text", "answer", "expected"),
+    [
+        ("20%", "0.2", "0.2"),
+        ("1e3", "1000", "1E+3"),
+        (r"\frac{3}{4}", "0.75", "0.75"),
+        (r"2\times10^{3}", "2000", "2000"),
+    ],
+)
+def test_numeric_extended_notation_parses(tmp_path, text, answer, expected):
+    report = _score_numeric(tmp_path, text, answer=answer)
+    row = report.details["items"][0]
+    assert row["correct"] is True
+    assert row["extracted"] == expected
+    assert row["verifier"]["outcome"] == "correct_number"
 
 
 def test_numeric_thousands_separator_parses(tmp_path):

@@ -32,6 +32,12 @@ WRAPPERS = (("**", "**"), ("$", "$"), (r"\(", r"\)"), (r"\[", r"\]"),
 # symmetric wrapper (e.g. "**Final Answer: J**" -> "J**").
 _TRAILING_MARKERS = ("**", "`", "$")
 
+# Numbered options ("2", "(3)", "2.", "选项2", "Option 2") map onto the choice
+# letters so models that answer by position instead of letter are still scored.
+# Ported from the vision chain's ``_LEADING_NUMBER_OPTION_RE``.
+_NUMBER_OPTION_RE = re.compile(r"^\s*\(?(\d{1,2})\)?(?:[.):、：](?!\d)|$)")
+_NUMBERED_OPTION_PREFIX_RE = re.compile(r"^\s*(?:选项|option)\s*(\d{1,2})\b", re.IGNORECASE)
+
 
 def _strip_value(value):
     value = value.strip()
@@ -72,6 +78,18 @@ def _single_letter(value, choices):
     return None
 
 
+def _numbered_choice(value, choices):
+    """Map a numbered option ("2", "2.", "(3)", "选项2", "Option 2") to a letter."""
+    value = value.strip()
+    match = _NUMBER_OPTION_RE.match(value) or _NUMBERED_OPTION_PREFIX_RE.match(value)
+    if not match:
+        return None
+    option_number = int(match.group(1))
+    if 1 <= option_number <= len(choices):
+        return choices[option_number - 1]
+    return None
+
+
 def formatted_choice(text, choices):
     if not text:
         return None
@@ -90,6 +108,9 @@ def formatted_choice(text, choices):
         letter = _single_letter(_strip_value(value), choices)
         if letter:
             return letter
+        numbered = _numbered_choice(_strip_value(value), choices)
+        if numbered:
+            return numbered
     # Fallback: walk backwards looking for an explicit answer label, so a trailing
     # explanation after "The correct answer is F. ..." is still recovered. A bare single
     # letter without a label is intentionally not treated as an answer here.
@@ -98,6 +119,9 @@ def formatted_choice(text, choices):
             letter = _single_letter(_strip_value(line), choices)
             if letter:
                 return letter
+            numbered = _numbered_choice(_strip_value(line), choices)
+            if numbered:
+                return numbered
     return None
 
 
