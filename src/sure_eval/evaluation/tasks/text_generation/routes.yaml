@@ -1,0 +1,27 @@
+task: TEXT_GENERATION
+language_sensitive: false
+routes:
+  - task_alias: text_generation
+    metric: numeric_exact_match
+    pipeline_id: text_generation.any.numeric_exact_match.numeric_exact_match_v1
+    nodes: [scoring/numeric_exact_match]
+    input_contract: scoring/numeric_exact_match
+    executor: sure_eval.evaluation.tasks.text_generation.pipeline.evaluate
+  - task_alias: text_generation
+    metric: multiple_choice_accuracy
+    pipeline_id: text_generation.any.multiple_choice_accuracy.multiple_choice_accuracy_v1
+    nodes: [scoring/multiple_choice_accuracy]
+    input_contract: scoring/multiple_choice_accuracy
+    executor: sure_eval.evaluation.tasks.text_generation.pipeline.multiple_choice_accuracy
+  - task_alias: text_generation
+    metric: ifeval_strict
+    pipeline_id: text_generation.any.ifeval_strict.ifeval_strict_v1
+    nodes: [scoring/ifeval_strict]
+    input_contract: scoring/ifeval_strict
+    executor: sure_eval.evaluation.tasks.text_generation.pipeline.ifeval_strict
+  - task_alias: text_generation
+    metric: paragraph_retrieval
+    pipeline_id: text_generation.any.paragraph_retrieval.paragraph_retrieval_v1
+    nodes: [scoring/paragraph_retrieval]
+    input_contract: scoring/paragraph_retrieval
+    executor: sure_eval.evaluation.tasks.text_generation.pipeline.paragraph_retrieval

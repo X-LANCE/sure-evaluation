@@ -57,6 +57,7 @@ jobs:
             --extra audio \
             --extra canonical \
             --extra giga \
+            --extra longbench \
             pytest -q \
               --ignore=tests/test_evaluation_env_check.py \
               --ignore=news-agent/tests

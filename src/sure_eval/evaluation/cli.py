@@ -216,6 +216,11 @@ def run_metric_pipeline(
     validate_env: bool = typer.Option(
         False, "--validate-env", help="Validate selected node-local environments before running"
     ),
+    require_complete_profile: bool = typer.Option(
+        False,
+        "--require-complete-profile",
+        help="Fail text benchmark scoring when the canonical dataset profile is incomplete",
+    ),
     json_output: bool = typer.Option(False, "--json", help="Print machine-readable JSON"),
 ) -> None:
     """Run a previously described metric pipeline."""
@@ -253,6 +258,7 @@ def run_metric_pipeline(
             timing_jsonl=timing_jsonl,
             device=device,
             cache_dir=cache_dir,
+            require_complete_profile=require_complete_profile,
         )
         if validate_env:
             summary["environment_note"] = (

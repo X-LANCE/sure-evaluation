@@ -26,6 +26,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+longbench = [
+    "rouge==1.0.1",
+]
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.21.0",
@@ -91,6 +94,7 @@ sure_eval = [
     "evaluation/nodes/*/*/uv.lock",
     "evaluation/nodes/*/*/prepare_*.py",
     "evaluation/nodes/*/*/source_lock.json",
+    "evaluation/nodes/*/*/LICENSE*",
     "evaluation/nodes/*/*/README.md",
     "evaluation/nodes/normalization/whisper_norm/normalization_impl/*.json",
     "evaluation/nodes/normalization/whisper_norm/normalization_impl/LICENSE.*",

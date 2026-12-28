@@ -32,3 +32,15 @@ multi-metric bundles, see [Pipeline Catalog](../pipeline_catalog.md).
 - [MER — Music Emotion Recognition](./mer.md)
 - [LID — Spoken Language Identification](./lid.md)
 - [SLU — Spoken Language Understanding](./slu.md)
+
+## Text benchmarks
+
+The original SURE routes retain their local scoring protocols. Explicit
+LongBench profiles add official QA F1, classification and ROUGE-L rules;
+select the exact pipeline ID listed in the task guides to compare benchmark
+results without changing the meaning of an existing route.
+
+- [Text generation](text_generation.md)
+- [Text classification](text_classification.md)
+- [Short-answer QA](text_qa.md)
+- [Text summarization](text_summarization.md)

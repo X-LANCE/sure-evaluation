@@ -1,0 +1,11 @@
+id: scoring/paragraph_retrieval
+version: v1
+stage: scoring
+language_sensitive: false
+implementation: sure_eval.evaluation.nodes.scoring.paragraph_retrieval.node
+metrics: [paragraph_retrieval]
+input_contract:
+  required_roles: [hyp, ref]
+  row_format: jsonl
+  alignment_key: instance_id
+  aggregation: mean

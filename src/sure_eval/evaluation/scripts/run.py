@@ -6,6 +6,10 @@ from importlib import import_module
 from typing import Any
 
 _TASK_MODULES = {
+    "text_generation": "sure_eval.evaluation.scripts.text_generation",
+    "text_classification": "sure_eval.evaluation.scripts.text_classification",
+    "text_qa": "sure_eval.evaluation.scripts.text_qa",
+    "text_summarization": "sure_eval.evaluation.scripts.text_summarization",
     "asr": "sure_eval.evaluation.scripts.asr",
     "s2tt": "sure_eval.evaluation.scripts.s2tt",
     "kws": "sure_eval.evaluation.scripts.kws",
