@@ -62,7 +62,7 @@ def test_choice_outcomes_and_denominators(tmp_path):
         "inference_error",
         "empty_answer",
     ]
-    assert report.score == 1 / 9
+    assert report.score == 2 / 9
     assert summary["checks"]["choice_correct"] == {
         "pass": 2,
         "fail": 1,
@@ -77,7 +77,7 @@ def test_choice_outcomes_and_denominators(tmp_path):
     assert diags[7]["evidence"]["error_code"] == "timeout"
 
 
-def test_reasoning_unclosed_below_budget(tmp_path):
+def test_reasoning_final_line_fallback(tmp_path):
     ref = {"answer": "B", "choices": "ABCD"}
     report = evaluate(
         tmp_path,
@@ -96,9 +96,26 @@ def test_reasoning_unclosed_below_budget(tmp_path):
         ],
     )
     row = report.details["items"][0]
-    assert row["verifier"]["outcome"] == "reasoning_unclosed"
+    assert row["verifier"]["outcome"] == "strict_correct"
     assert row["verifier"]["runtime"]["truncated"] is False
     assert row["verifier"]["runtime"]["at_output_budget"] is False
+    assert row["verifier"]["evidence"]["extraction_method"] == "final_line"
+
+
+def test_reasoning_answer_marker_and_boxed_extraction(tmp_path):
+    ref = {"answer": "B", "choices": "ABCD"}
+    report = evaluate(
+        tmp_path,
+        "text_generation",
+        "multiple_choice_accuracy",
+        [
+            (ref, "analysis\n</think>\n\n**Answer:** B", {"protocol": "reasoning_v1"}),
+            (ref, "analysis\n</think>\n\n\\boxed{B}", {"protocol": "reasoning_v1"}),
+        ],
+    )
+    items = [i["verifier"] for i in report.details["items"]]
+    assert [i["outcome"] for i in items] == ["strict_correct", "strict_correct"]
+    assert [i["evidence"]["extraction_method"] for i in items] == ["answer_marker", "boxed"]
 
 
 def test_numeric_arithmetic_and_answer_are_independent(tmp_path):

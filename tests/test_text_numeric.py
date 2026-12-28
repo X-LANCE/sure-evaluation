@@ -22,15 +22,15 @@ def test_numeric_route_and_alignment(tmp_path):
         run_task("text_generation", ref_file=str(refs), hyp_file=str(hyps), output_dir=str(tmp_path))
 
 
-def test_incomplete_reasoning_cannot_supply_final_number(tmp_path):
+def test_unclosed_reasoning_final_line_number_is_extracted(tmp_path):
     refs, hyps = tmp_path / "refs", tmp_path / "hyps"
     refs.write_text('{"instance_id":"a","answer":"2"}\n')
     row = {"instance_id": "a", "status": "ok", "protocol": "reasoning_v1",
            "prediction": {"text": "Checking intermediate values\n2"}}
     hyps.write_text(json.dumps(row) + "\n")
     report = run_task("text_generation", ref_file=str(refs), hyp_file=str(hyps), output_dir=str(tmp_path))
-    assert report.score == 0
-    assert report.details["items"][0]["extracted"] is None
+    assert report.score == 1
+    assert report.details["items"][0]["extracted"] == "2"
 
 
 @pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])

@@ -5,6 +5,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from .answer_extraction import extract_final_answer
 from .arithmetic_evidence import arithmetic_steps
 from .text_samples import is_truncated_finish_reason
 from .text_sources import upstream_sources
@@ -24,16 +25,30 @@ def read_rows(path):
     return rows
 
 
-def _answer(row):
+_SHORT_ANSWER_METRICS = {"accuracy", "exact_match", "multiple_choice_accuracy", "numeric_exact_match"}
+
+
+def _answer(row, metric):
     if row["status"] == "error":
-        return "inference_error", ""
+        return "inference_error", "", None
     if row["status"] != "ok":
         raise ValueError(f"Unknown prediction status: {row['instance_id']}")
     raw = row["prediction"]["text"]
-    if row.get("protocol") == "reasoning_v1" and "</think>" not in raw:
-        return "reasoning_unclosed", ""
+    if row.get("protocol") == "reasoning_v1":
+        if metric in _SHORT_ANSWER_METRICS:
+            closed = "</think>" in raw
+            region = raw.rsplit("</think>", 1)[-1].strip() if closed else raw
+            if not region.strip():
+                return "empty_answer", "", ("think_tag" if closed else None)
+            answer, method = extract_final_answer(region)
+            if answer:
+                return "present", answer, method
+            return "unparseable_reasoning", "", method
+        region = raw.rsplit("</think>", 1)[-1].strip() if "</think>" in raw else raw.strip()
+        method = "think_tag" if "</think>" in raw else "full_reasoning"
+        return ("present" if region else "empty_answer"), region, method
     text = raw.rsplit("</think>", 1)[-1].strip()
-    return ("present" if text else "empty_answer"), text
+    return ("present" if text else "empty_answer"), text, "raw"
 
 
 def _finish_reason(row):
@@ -289,7 +304,7 @@ def scored_items(ref_file, hyp_file, metric, scorer):
             at_budget = used == budget
         finish_reason = _finish_reason(row)
         truncated = is_truncated_finish_reason(finish_reason) or at_budget is True
-        state, text = _answer(row)
+        state, text, method = _answer(row, metric)
         item = scorer(ref, text)
         outcome, checks, evidence = _DIAGNOSE[metric](ref, text, item)
         # Precedence: inference_error > truncated > other non-present states.
@@ -307,7 +322,11 @@ def scored_items(ref_file, hyp_file, metric, scorer):
         diagnostic = {
             "outcome": outcome,
             "checks": {"answer_present": state == "present" and not truncated, **checks},
-            "evidence": {"final_line": text.splitlines()[-1] if text else None, **evidence},
+            "evidence": {
+                "final_line": text.splitlines()[-1] if text else None,
+                "extraction_method": method,
+                **evidence,
+            },
             "runtime": {
                 "finish_reason": finish_reason or None,
                 "truncated": truncated,
@@ -315,8 +334,6 @@ def scored_items(ref_file, hyp_file, metric, scorer):
                 "input_truncated": (row.get("runtime") or {}).get("input_truncated"),
             },
         }
-        if state == "reasoning_unclosed":
-            diagnostic["evidence"]["missing_marker"] = "</think>"
         if state == "inference_error":
             diagnostic["evidence"]["error_code"] = (row.get("error") or {}).get("code")
         items.append({"instance_id": key, "metric": metric, **item, "verifier": diagnostic})
@@ -351,7 +368,7 @@ def verifier_summary(items):
             confusion[(verifier["evidence"]["subject"], item["gold"], item["extracted"])] += 1
     result = {
         "schema": "sure.text_verifier.v1",
-        "revision": "1.2",
+        "revision": "1.3",
         "total": len(items),
         "outcomes": dict(outcomes),
         "checks": {},
