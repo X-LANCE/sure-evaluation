@@ -311,13 +311,20 @@ def _select_percent_source(
     return None
 
 
+def _normalize_sctk_id(value: str) -> str:
+    text = value.strip()
+    if len(text) >= 2 and text.startswith("(") and text.endswith(")"):
+        return text[1:-1].strip()
+    return text
+
+
 def _parse_sentence_scores(text: str) -> list[tuple[str | None, dict[str, int]]]:
     records: list[tuple[str | None, dict[str, int]]] = []
     current_id: str | None = None
     for line in text.splitlines():
         id_match = re.search(r"\bid\s*[:=]\s*([^\s,;]+)", line, re.IGNORECASE)
         if id_match:
-            current_id = id_match.group(1).strip()
+            current_id = _normalize_sctk_id(id_match.group(1))
         match = _SCORES_RE.search(line)
         if match:
             row = {name: int(match.group(name)) for name in ("cor", "sub", "del", "ins")}
@@ -367,18 +374,11 @@ def _parse_sclite_result(
         "aggregation": "sctk_sclite_dtl_scores",
         "sctk_report_source": source,
     }
-    sentences: list[tuple[str | None, dict[str, int]]] | None = None
-    if source is not None:
-        sentences = _parse_sentence_scores(report_texts.get(source, ""))
-    identity_ok = False
-    if sentences and len(sentences) == counts["num_sentences"]:
-        ids = [item[0] for item in sentences]
-        if all(ids) and len(set(ids)) == len(ids):
-            if id_map is None:
-                identity_ok = True
-            else:
-                identity_ok = set(ids) == set(id_map.values())
-    if identity_ok and sentences:
+    sentence_source, sentences = _select_sentence_source(
+        report_texts, counts=counts, id_map=id_map
+    )
+    if sentence_source is not None and sentences is not None:
+        result["sctk_sentence_source"] = sentence_source
         num_sentences = len(sentences)
         sentence_errors = sum(1 for _, row in sentences if row["sub"] or row["del"] or row["ins"])
         ser = sentence_errors / num_sentences if num_sentences > 0 else None
@@ -393,6 +393,41 @@ def _parse_sclite_result(
     else:
         result["ser_unavailable_reason"] = "sctk_sentence_identity_unverifiable"
     return result
+
+
+def _select_sentence_source(
+    report_texts: dict[str, str],
+    *,
+    counts: dict[str, int],
+    id_map: dict[str, str] | None,
+) -> tuple[str | None, list[tuple[str | None, dict[str, int]]] | None]:
+    valid: list[tuple[str, list[tuple[str | None, dict[str, int]]]]] = []
+    for source, text in report_texts.items():
+        if not text or not _SCORES_RE.search(text):
+            continue
+        sentences = _parse_sentence_scores(text)
+        if not sentences or len(sentences) != counts["num_sentences"]:
+            continue
+        ids = [item[0] for item in sentences]
+        if not all(ids) or len(set(ids)) != len(ids):
+            continue
+        if id_map is not None and set(ids) != set(id_map.values()):
+            continue
+        totals = {"cor": 0, "sub": 0, "del": 0, "ins": 0}
+        for _, row in sentences:
+            for name in totals:
+                totals[name] += row[name]
+        if any(totals[name] != counts[name] for name in totals):
+            continue
+        valid.append((source, sentences))
+    if not valid:
+        return None, None
+    if len(valid) > 1:
+        first = valid[0][1]
+        for _, other in valid[1:]:
+            if other != first:
+                return None, None
+    return valid[0]
 
 
 def _parse_dtl_scores(

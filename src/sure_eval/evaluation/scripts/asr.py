@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import uuid
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from sure_eval.evaluation.scripts.contracts import (
@@ -75,12 +76,15 @@ def run(
         raise ValueError("output_dir is required")
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
+    with _publish_lock(output_path):
+        _recover_pending_transactions(output_path)
     description = describe_pipeline(language=language, metric=metric, pipeline_id=pipeline_id)
     _, _, _, route, executor_metric = _select_route(
         language=language, metric=metric, pipeline_id=pipeline_id
     )
     route_nodes = tuple(route.get("nodes") or ())
     scoring_version = str(route.get("scoring_version") or "v1")
+    transaction_id = uuid.uuid4().hex
 
     with tempfile.TemporaryDirectory(prefix=".asr-staging-", dir=output_path) as staging:
         staging_path = Path(staging)
@@ -123,9 +127,36 @@ def run(
             report,
             status,
             sample_file_exists=status == "written",
+            transaction_id=transaction_id,
         )
+        snapshot_dir = output_path / ".asr_transactions" / transaction_id
+        snapshot_dir.mkdir(parents=True, exist_ok=False)
+        for name in list(manifest["files"]) + ["asr_outputs.json"]:
+            shutil.copy2(staging_path / name, snapshot_dir / name)
         with _publish_lock(output_path):
-            _publish_with_rollback(staging_path, output_path, manifest)
+            _recover_pending_transactions(output_path)
+            _publish_with_rollback(
+                staging_path,
+                output_path,
+                manifest,
+                transaction_id=transaction_id,
+                snapshot_dir=snapshot_dir,
+            )
+        publish_meta = {
+            "transaction_id": transaction_id,
+            "snapshot_dir": str(snapshot_dir),
+            "manifest_path": str(snapshot_dir / "asr_outputs.json"),
+            "report_path": str(snapshot_dir / "report.json"),
+            "pipeline_description_path": str(snapshot_dir / "pipeline_description.json"),
+            "sample_scores_path": (
+                str(snapshot_dir / "sample_scores.jsonl") if status == "written" else None
+            ),
+            "files": manifest["files"],
+        }
+        report = replace(
+            report,
+            details={**report.details, "asr_publish": publish_meta},
+        )
     return report
 
 
@@ -189,7 +220,9 @@ def _validate_staged_sample_scores(
             raise ValueError("sample_scores row count does not match SER num_sentences")
 
 
-def _build_manifest(staging_path: Path, report, status: str, *, sample_file_exists: bool) -> dict:
+def _build_manifest(
+    staging_path: Path, report, status: str, *, sample_file_exists: bool, transaction_id: str
+) -> dict:
     names = ["report.json", "pipeline_description.json"]
     if sample_file_exists:
         names.append("sample_scores.jsonl")
@@ -204,7 +237,8 @@ def _build_manifest(staging_path: Path, report, status: str, *, sample_file_exis
         }
     manifest = {
         "schema": "sure.asr.outputs.v1",
-        "transaction_id": uuid.uuid4().hex,
+        "status": "completed",
+        "transaction_id": transaction_id,
         "pipeline_id": report.pipeline_id,
         "metric": report.metric,
         "sample_scores_status": status,
@@ -236,14 +270,27 @@ def _publish_lock(output_path: Path):
             os.close(descriptor)
 
 
-def _publish_with_rollback(staging_path: Path, output_path: Path, manifest: dict) -> None:
+def _write_text_atomic(path: Path, text: str) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _publish_with_rollback(
+    staging_path: Path,
+    output_path: Path,
+    manifest: dict,
+    *,
+    transaction_id: str,
+    snapshot_dir: Path,
+) -> None:
     managed = [
         "report.json",
         "pipeline_description.json",
         "sample_scores.jsonl",
         "asr_outputs.json",
     ]
-    backup_dir = staging_path / ".backup"
+    backup_dir = snapshot_dir / ".backup"
     backup_dir.mkdir(exist_ok=True)
     existed: dict[str, bool] = {}
     for name in managed:
@@ -251,7 +298,35 @@ def _publish_with_rollback(staging_path: Path, output_path: Path, manifest: dict
         existed[name] = target.is_file()
         if target.is_file():
             shutil.copy2(target, backup_dir / name)
+    transaction_path = snapshot_dir / "transaction.json"
+    _write_text_atomic(
+        transaction_path,
+        json.dumps(
+            {
+                "state": "prepared",
+                "transaction_id": transaction_id,
+                "existed": existed,
+                "files": manifest["files"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+    )
     try:
+        _write_text_atomic(
+            output_path / "asr_outputs.json",
+            json.dumps(
+                {
+                    "schema": "sure.asr.outputs.v1",
+                    "status": "in_progress",
+                    "transaction_id": transaction_id,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+        )
         for name in ("report.json", "pipeline_description.json"):
             (staging_path / name).replace(output_path / name)
         if manifest.get("sample_scores_status") == "written":
@@ -259,7 +334,7 @@ def _publish_with_rollback(staging_path: Path, output_path: Path, manifest: dict
         elif (output_path / "sample_scores.jsonl").is_file():
             (output_path / "sample_scores.jsonl").unlink()
         (staging_path / "asr_outputs.json").replace(output_path / "asr_outputs.json")
-    except Exception:
+    except BaseException:
         for name in managed:
             target = output_path / name
             backup = backup_dir / name
@@ -267,7 +342,54 @@ def _publish_with_rollback(staging_path: Path, output_path: Path, manifest: dict
                 shutil.copy2(backup, target)
             elif not existed.get(name) and target.is_file():
                 target.unlink(missing_ok=True)
+        shutil.rmtree(snapshot_dir, ignore_errors=True)
         raise
+    _write_text_atomic(
+        transaction_path,
+        json.dumps(
+            {
+                "state": "completed",
+                "transaction_id": transaction_id,
+                "existed": existed,
+                "files": manifest["files"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+    )
+    shutil.rmtree(backup_dir, ignore_errors=True)
+
+
+def _recover_pending_transactions(output_path: Path) -> None:
+    root = output_path / ".asr_transactions"
+    if not root.is_dir():
+        return
+    for transaction_dir in sorted(root.iterdir()):
+        transaction_path = transaction_dir / "transaction.json"
+        if not transaction_path.is_file():
+            continue
+        try:
+            data = json.loads(transaction_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if data.get("state") != "prepared":
+            continue
+        existed = data.get("existed") if isinstance(data.get("existed"), dict) else {}
+        backup_dir = transaction_dir / ".backup"
+        for name in (
+            "report.json",
+            "pipeline_description.json",
+            "sample_scores.jsonl",
+            "asr_outputs.json",
+        ):
+            target = output_path / name
+            backup = backup_dir / name
+            if existed.get(name) and backup.is_file():
+                shutil.copy2(backup, target)
+            elif not existed.get(name) and target.is_file():
+                target.unlink(missing_ok=True)
+        shutil.rmtree(transaction_dir, ignore_errors=True)
 
 
 def _select_route(

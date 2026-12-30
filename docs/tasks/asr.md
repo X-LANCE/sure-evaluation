@@ -248,3 +248,31 @@ non-ASCII keys or colliding keys), v1 fails with `ASR_KEY_ALIGNMENT_UNSAFE`
 instead of emitting misaligned statistics; use the explicit key-safe v2 route.
 SCTK is an explicit low-level scorer: it writes no sample file, and reports SER
 only when one unambiguous per-sentence report source covers every input id.
+
+## Publishing Transactions And Input Contract
+
+ASR publication is transaction-bound. Each successful run writes immutable
+files under `<output_dir>/.asr_transactions/<transaction_id>/` and the flat
+files in `<output_dir>/` are the latest compatibility view. CLI/Harness
+summaries use the transaction snapshot (`asr_publish`) and must not re-read the
+shared flat `asr_outputs.json` after the publish lock is released. A concurrent
+run can therefore publish a new latest result without changing an earlier
+call's transaction id, sample count, SER, or file digests.
+
+Before replacing flat files the publisher writes a recoverable transaction
+record and marks `asr_outputs.json` as `in_progress`; a failed or interrupted
+publish restores the previous complete result, and a later run recovers a
+prepared transaction. Readers reject `in_progress`/incomplete manifests.
+
+Public ASR key-text inputs must contain `<key><TAB><text>` on every nonblank
+line. A nonblank line without a tab is rejected with its input path and line
+number before normalization; it never produces a successful report, sample
+file, or manifest. Multi-character Chinese IDs require an explicit key-safe v2
+route such as `asr.zh.cer.wetext_norm_zh_itn_v1.wenet_cer_v2`; the default route
+remains v1.
+
+SCTK `.prf` IDs may be wrapped in paired parentheses (`id: (sure-000001)`).
+The parser normalizes only that outer pair and verifies unique IDs and full
+`id_map` coverage from a single sentence source; if `.dtl` lacks IDs, a
+verifiable `.prf` source may still provide SER when its counts agree with the
+primary aggregate.

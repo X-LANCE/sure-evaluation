@@ -511,32 +511,23 @@ def run_pipeline_spec(
     }
     if str(task).upper() == "ASR":
         details = report.details if isinstance(report.details, dict) else {}
-        manifest_path = output_path / "asr_outputs.json"
-        manifest = {}
-        if manifest_path.is_file():
-            try:
-                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                manifest = {}
-        status = str(
-            manifest.get("sample_scores_status")
-            or details.get("sample_scores_status")
-            or "not_requested"
-        )
+        publish = details.get("asr_publish") if isinstance(details.get("asr_publish"), dict) else {}
+        status = str(details.get("sample_scores_status") or "not_requested")
         summary["asr_statistics_schema"] = details.get("asr_statistics_schema")
         summary["sample_scores_status"] = status
         if details.get("sample_scores_count") is not None:
             summary["sample_scores_count"] = details.get("sample_scores_count")
-        if manifest.get("sample_scores_count") is not None:
-            summary["sample_scores_count"] = manifest.get("sample_scores_count")
-        if manifest.get("transaction_id"):
-            summary["transaction_id"] = manifest["transaction_id"]
-        if manifest_path.is_file():
-            summary["asr_manifest_path"] = str(manifest_path)
-        if status == "written":
-            sample_path = output_path / "sample_scores.jsonl"
-            if sample_path.is_file():
-                summary["sample_scores_path"] = str(sample_path)
+        if publish:
+            summary["transaction_id"] = publish.get("transaction_id")
+            summary["asr_publish"] = publish
+            for key, summary_key in (
+                ("report_path", "report_path"),
+                ("pipeline_description_path", "pipeline_description_path"),
+                ("sample_scores_path", "sample_scores_path"),
+                ("manifest_path", "asr_manifest_path"),
+            ):
+                if publish.get(key):
+                    summary[summary_key] = publish[key]
         if details.get("derived_metrics") is not None:
             summary["derived_metrics"] = details["derived_metrics"]
     if task == "full_duplex":

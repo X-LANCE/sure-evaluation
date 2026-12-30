@@ -166,3 +166,23 @@ def test_sctk_without_verifiable_ids_omits_ser() -> None:
     result = _parse_sclite_result(report_texts, metric="wer", id_map={"a": "sure-000001", "b": "sure-000002"})
     assert "ser" not in result
     assert result["ser_unavailable_reason"]
+
+
+def test_sctk_real_prf_parenthesized_ids_yield_ser() -> None:
+    from sure_eval.evaluation.nodes.scoring.sctk_sclite.node import _parse_sclite_result
+    report_texts = {
+        "dtl": "Scores: (#C #S #D #I) 4 1 0 0\nScores: (#C #S #D #I) 3 0 0 0\n",
+        "prf": (
+            "id: (sure-000001)\nScores: (#C #S #D #I) 4 1 0 0\n"
+            "id: (sure-000002)\nScores: (#C #S #D #I) 3 0 0 0\n"
+        ),
+    }
+    result = _parse_sclite_result(
+        report_texts,
+        metric="wer",
+        id_map={"a": "sure-000001", "b": "sure-000002"},
+    )
+    assert result["sctk_sentence_source"] == "prf"
+    assert result["num_sentences"] == 2
+    assert result["sentence_errors"] == 1
+    assert result["ser"] == 0.5

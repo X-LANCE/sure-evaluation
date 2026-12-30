@@ -125,3 +125,71 @@ def test_failed_publish_restores_previous_complete_result(tmp_path: Path) -> Non
     for name in ("report.json", "pipeline_description.json", "asr_outputs.json"):
         assert (out / name).read_bytes() == old[name]
     assert (out / "sample_scores.jsonl").is_dir()
+
+
+def test_concurrent_publish_summaries_keep_transaction_snapshots(tmp_path: Path) -> None:
+    pipeline_id = "asr.en.wer.whisper_norm_english_v1.wenet_wer_v1"
+    out = tmp_path / "out"
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("a\thello\nb\tworld\n", encoding="utf-8")
+    hyp.write_text("a\thello\nb\tworld\n", encoding="utf-8")
+    first = _run(tmp_path, pipeline_id, "a\thello\nb\tworld\n", "a\thello\nb\tworld\n")
+    first_publish = first.details["asr_publish"]
+    # Second call to the same output directory must not mutate first's snapshot.
+    (tmp_path / "ref.txt").write_text("a\thello\n", encoding="utf-8")
+    (tmp_path / "hyp.txt").write_text("a\twrong\n", encoding="utf-8")
+    from sure_eval.evaluation.scripts.asr import run
+    second = run(
+        ref_file=str(tmp_path / "ref.txt"),
+        hyp_file=str(tmp_path / "hyp.txt"),
+        output_dir=str(out),
+        pipeline_id=pipeline_id,
+    )
+    second_publish = second.details["asr_publish"]
+    assert first_publish["transaction_id"] != second_publish["transaction_id"]
+    assert first_publish["files"]["sample_scores.jsonl"]["sha256"] != second_publish["files"]["sample_scores.jsonl"]["sha256"]
+    first_sample = Path(first_publish["sample_scores_path"]).read_text(encoding="utf-8")
+    second_sample = Path(second_publish["sample_scores_path"]).read_text(encoding="utf-8")
+    assert "world" in first_sample
+    assert "world" not in second_sample
+
+
+def test_keyboard_interrupt_before_sample_replace_restores_old_files(tmp_path: Path, monkeypatch) -> None:
+    from pathlib import Path as _Path
+    from unittest import mock
+
+    pipeline_id = "asr.en.wer.whisper_norm_english_v1.wenet_wer_v1"
+    out = tmp_path / "out"
+    _run(tmp_path, pipeline_id, "a\thello\n", "a\thello\n")
+    old = {name: (out / name).read_bytes() for name in ("report.json", "pipeline_description.json", "sample_scores.jsonl", "asr_outputs.json")}
+    original = _Path.replace
+
+    def interrupted(self, target):
+        if self.name == "sample_scores.jsonl" and _Path(target).name == "sample_scores.jsonl":
+            raise KeyboardInterrupt()
+        return original(self, target)
+
+    (tmp_path / "hyp.txt").write_text("a\twrong\n", encoding="utf-8")
+    with mock.patch.object(_Path, "replace", new=interrupted):
+        try:
+            _run(tmp_path, pipeline_id, "a\thello\n", "a\twrong\n")
+        except KeyboardInterrupt:
+            pass
+        else:
+            raise AssertionError("expected KeyboardInterrupt")
+    for name, content in old.items():
+        assert (out / name).read_bytes() == content
+
+
+def test_no_tab_prediction_is_rejected_with_path_and_line(tmp_path: Path) -> None:
+    import pytest
+
+    pipeline_id = "asr.en.wer.whisper_norm_english_v1.wenet_wer_v1"
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("a\thello\nb\tworld\n", encoding="utf-8")
+    hyp.write_text("a\thello\nb malformed\n", encoding="utf-8")
+    with pytest.raises(ValueError) as excinfo:
+        _run(tmp_path, pipeline_id, ref.read_text(), hyp.read_text())
+    assert "hyp.txt:2" in str(excinfo.value)

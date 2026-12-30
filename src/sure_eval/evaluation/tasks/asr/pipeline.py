@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TextIO
 
 from sure_eval.evaluation.core.edit_statistics import AsrStatisticsAccumulator
+from sure_eval.evaluation.core.key_text import validate_public_key_text_file
 from sure_eval.evaluation.core.pipeline import run_pipeline
 from sure_eval.evaluation.core.types import (
     EvaluationFiles,
@@ -191,6 +192,8 @@ def evaluate_asr_files(
 ) -> EvaluationReport:
     """Evaluate ASR key-text files through the configured task pipeline."""
 
+    validate_public_key_text_file(ref_file)
+    validate_public_key_text_file(hyp_file)
     normalized_metric = _normalize_metric(language=language, metric=metric)
     normalized_scorer = _normalize_scorer(
         language=language, metric=normalized_metric, scorer=scorer

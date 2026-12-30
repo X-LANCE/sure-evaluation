@@ -58,3 +58,21 @@ def parse_key_text_line(
         return None
     text = parts[1] if len(parts) > 1 else ""
     return key, text
+
+
+def validate_public_key_text_file(path: str) -> None:
+    """Validate the public ASR key-text contract before normalization."""
+
+    with open(path, "r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            raw = line.rstrip("\r\n")
+            if not raw.strip():
+                continue
+            if "\t" not in raw:
+                raise ValueError(
+                    "ASR_KEY_FORMAT_UNSUPPORTED: expected <key><TAB><text> "
+                    f"at {path}:{line_number}"
+                )
+            key, _text = raw.split("\t", 1)
+            if not key.strip():
+                raise ValueError(f"ASR_KEY_FORMAT_UNSUPPORTED: empty key at {path}:{line_number}")
