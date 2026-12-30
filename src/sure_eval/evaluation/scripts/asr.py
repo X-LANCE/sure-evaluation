@@ -129,7 +129,9 @@ def run(
     return report
 
 
-def _validate_staged_sample_scores(staging_path: Path, report, route_nodes: tuple[str, ...]) -> None:
+def _validate_staged_sample_scores(
+    staging_path: Path, report, route_nodes: tuple[str, ...]
+) -> None:
     sample_path = staging_path / "sample_scores.jsonl"
     rows = []
     for line_number, line in enumerate(sample_path.read_text(encoding="utf-8").splitlines(), 1):
@@ -187,9 +189,7 @@ def _validate_staged_sample_scores(staging_path: Path, report, route_nodes: tupl
             raise ValueError("sample_scores row count does not match SER num_sentences")
 
 
-def _build_manifest(
-    staging_path: Path, report, status: str, *, sample_file_exists: bool
-) -> dict:
+def _build_manifest(staging_path: Path, report, status: str, *, sample_file_exists: bool) -> dict:
     names = ["report.json", "pipeline_description.json"]
     if sample_file_exists:
         names.append("sample_scores.jsonl")

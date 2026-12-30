@@ -258,8 +258,6 @@ class Calculator:
         return result
 
 
-
-
 def validate_legacy_key_alignment(ref_file: str, hyp_file: str, *, tochar: bool) -> None:
     """Reject legacy inputs whose full IDs cannot be represented by the old key parser."""
 

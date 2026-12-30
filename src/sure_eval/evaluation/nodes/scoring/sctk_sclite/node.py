@@ -76,14 +76,18 @@ def resolve_sclite_binary(sclite_bin: str | None = None) -> ScliteBinary:
         candidate = Path(sclite_bin).expanduser()
         searched.append(str(candidate))
         if candidate.is_file() and os.access(candidate, os.X_OK):
-            return ScliteBinary(path=str(candidate), source="argument", searched_paths=tuple(searched))
+            return ScliteBinary(
+                path=str(candidate), source="argument", searched_paths=tuple(searched)
+            )
 
     env_bin = os.environ.get(ENV_SCLITE_BIN)
     if env_bin:
         candidate = Path(env_bin).expanduser()
         searched.append(str(candidate))
         if candidate.is_file() and os.access(candidate, os.X_OK):
-            return ScliteBinary(path=str(candidate), source=ENV_SCLITE_BIN, searched_paths=tuple(searched))
+            return ScliteBinary(
+                path=str(candidate), source=ENV_SCLITE_BIN, searched_paths=tuple(searched)
+            )
 
     path_candidate = shutil.which("sclite")
     searched.append("PATH:sclite")
@@ -104,7 +108,9 @@ def resolve_sclite_binary(sclite_bin: str | None = None) -> ScliteBinary:
         candidate = root / PINNED_SCTK_COMMIT / "bin" / "sclite"
         searched.append(str(candidate))
         if candidate.is_file() and os.access(candidate, os.X_OK):
-            return ScliteBinary(path=str(candidate), source=str(root), searched_paths=tuple(searched))
+            return ScliteBinary(
+                path=str(candidate), source=str(root), searched_paths=tuple(searched)
+            )
 
     raise RuntimeError(
         "NIST SCTK sclite binary was not found. "
@@ -248,7 +254,9 @@ def _validate_key_sets(ref_rows: dict[str, str], hyp_rows: dict[str, str]) -> No
     )
 
 
-def _materialize_trn_files(ref_rows: dict[str, str], hyp_rows: dict[str, str], work_dir: Path) -> dict[str, str]:
+def _materialize_trn_files(
+    ref_rows: dict[str, str], hyp_rows: dict[str, str], work_dir: Path
+) -> dict[str, str]:
     id_map = {key: f"sure-{index:06d}" for index, key in enumerate(ref_rows, start=1)}
     _write_trn(work_dir / "ref.trn", ref_rows, id_map)
     _write_trn(work_dir / "hyp.trn", hyp_rows, id_map)
@@ -266,7 +274,9 @@ def _one_line_text(text: str) -> str:
     return " ".join(text.replace("\t", " ").split())
 
 
-def _collect_report_texts(work_dir: Path, completed: subprocess.CompletedProcess[str]) -> dict[str, str]:
+def _collect_report_texts(
+    work_dir: Path, completed: subprocess.CompletedProcess[str]
+) -> dict[str, str]:
     reports = {
         "stdout": completed.stdout,
         "stderr": completed.stderr,
@@ -275,7 +285,9 @@ def _collect_report_texts(work_dir: Path, completed: subprocess.CompletedProcess
         paths = sorted(work_dir.glob(f"*.{suffix}"))
         if not paths:
             continue
-        reports[suffix] = "\n".join(path.read_text(encoding="utf-8", errors="replace") for path in paths)
+        reports[suffix] = "\n".join(
+            path.read_text(encoding="utf-8", errors="replace") for path in paths
+        )
     return reports
 
 
@@ -288,7 +300,9 @@ def _select_report_source(report_texts: dict[str, str]) -> str | None:
     return None
 
 
-def _select_percent_source(report_texts: dict[str, str], *, preferred: str | None = None) -> str | None:
+def _select_percent_source(
+    report_texts: dict[str, str], *, preferred: str | None = None
+) -> str | None:
     if preferred and _PERCENT_TOTAL_ERROR_RE.search(report_texts.get(preferred, "")):
         return preferred
     for source in ("sum", "sys", "stdout", "stderr", "dtl", "prf"):
@@ -366,11 +380,7 @@ def _parse_sclite_result(
                 identity_ok = set(ids) == set(id_map.values())
     if identity_ok and sentences:
         num_sentences = len(sentences)
-        sentence_errors = sum(
-            1
-            for _, row in sentences
-            if row["sub"] or row["del"] or row["ins"]
-        )
+        sentence_errors = sum(1 for _, row in sentences if row["sub"] or row["del"] or row["ins"])
         ser = sentence_errors / num_sentences if num_sentences > 0 else None
         result.update(
             {

@@ -189,7 +189,9 @@ def run_metric_pipeline(
     ),
     keyword: Optional[str] = typer.Option(None, "--keyword", help="KWS keyword"),
     target_fa_per_hour: Optional[float] = typer.Option(
-        None, "--target-fa-per-hour", help="KWS system false alarms per negative-audio hour (default 0.1)"
+        None,
+        "--target-fa-per-hour",
+        help="KWS system false alarms per negative-audio hour (default 0.1)",
     ),
     include_roc: Optional[bool] = typer.Option(
         None, "--include-roc/--no-include-roc", help="Include optional KWS clip ROC/AUC"
@@ -282,11 +284,20 @@ def run_metric_pipeline(
     table.add_row("metric", summary["metric"])
     table.add_row("score", _format_score(summary["score"]))
     if summary["task"] == "ASR":
-        derived = summary.get("derived_metrics") if isinstance(summary.get("derived_metrics"), dict) else {}
+        derived = (
+            summary.get("derived_metrics")
+            if isinstance(summary.get("derived_metrics"), dict)
+            else {}
+        )
         ser = derived.get("ser") if isinstance(derived.get("ser"), dict) else None
         if ser is not None:
             score_value = ser.get("score")
-            table.add_row("SER", f"{float(score_value) * 100:.2f}%" if isinstance(score_value, (int, float)) else "N/A")
+            table.add_row(
+                "SER",
+                f"{float(score_value) * 100:.2f}%"
+                if isinstance(score_value, (int, float))
+                else "N/A",
+            )
             table.add_row(
                 "sentence_errors / num_sentences",
                 f"{ser.get('sentence_errors')} / {ser.get('num_sentences')}",
