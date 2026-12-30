@@ -146,7 +146,7 @@ def test_giga_node_is_registered_in_the_pipeline_catalog() -> None:
 
     assert "asr.zh.cer.giga_norm_chn_v1.wenet_cer_v1" in giga_rows
     assert "asr.en.wer.giga_norm_usa_v1.wenet_wer_v1" in giga_rows
-    assert len(giga_rows) == 17
+    assert len(giga_rows) == 21
 
     for row in giga_rows.values():
         assert row["task"] == "ASR"

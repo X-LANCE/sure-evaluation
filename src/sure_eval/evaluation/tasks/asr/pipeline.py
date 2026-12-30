@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TextIO
 
+from sure_eval.evaluation.core.edit_statistics import AsrStatisticsAccumulator
+from sure_eval.evaluation.core.key_text import validate_public_key_text_file
 from sure_eval.evaluation.core.pipeline import run_pipeline
 from sure_eval.evaluation.core.types import (
     EvaluationFiles,
@@ -67,6 +70,10 @@ from sure_eval.evaluation.pipeline_identity import (
     component_trace_ids,
     node_component,
 )
+from sure_eval.evaluation.tasks.asr.sample_scores import (
+    edit_sample_writer,
+    write_rtf_samples,
+)
 
 _ASR_CONTRACTS = {
     "cer": MetricInputContract(
@@ -124,6 +131,7 @@ def evaluate_rtf_files(
     timing_jsonl: str,
     metric: str = "rtf",
     language: str = "en",
+    sample_scores_output: TextIO | None = None,
     **_ignored: object,
 ) -> EvaluationReport:
     """Score streaming RTF from a model-produced timing sidecar.
@@ -142,6 +150,8 @@ def evaluate_rtf_files(
 
     bundle = load_timing(timing_jsonl)
     _, node_result = score_streaming_rtf(bundle)
+    if sample_scores_output is not None:
+        write_rtf_samples(sample_scores_output, bundle)
     details = node_result.details["result"]
 
     components = (node_component("scoring/streaming_rtf"),)
@@ -162,6 +172,9 @@ def evaluate_rtf_files(
             "execution_metric": "rtf",
             "input_contract": _RTF_CONTRACT.as_dict(),
             "input_files": input_files.as_dict(),
+            "sample_scores_status": "written"
+            if sample_scores_output is not None
+            else "not_requested",
         },
     )
 
@@ -174,9 +187,13 @@ def evaluate_asr_files(
     metric: str,
     normalizer: str | None = None,
     scorer: str | None = None,
+    scoring_version: str = "v1",
+    sample_scores_output: TextIO | None = None,
 ) -> EvaluationReport:
     """Evaluate ASR key-text files through the configured task pipeline."""
 
+    validate_public_key_text_file(ref_file)
+    validate_public_key_text_file(hyp_file)
     normalized_metric = _normalize_metric(language=language, metric=metric)
     normalized_scorer = _normalize_scorer(
         language=language, metric=normalized_metric, scorer=scorer
@@ -191,7 +208,12 @@ def evaluate_asr_files(
         if normalizer:
             raise ValueError("ASR code-switch MER does not support explicit normalizer selection")
         return _evaluate_codeswitch(
-            ref_file, hyp_file, metric=normalized_metric, input_files=input_files
+            ref_file,
+            hyp_file,
+            metric=normalized_metric,
+            input_files=input_files,
+            sample_scores_output=sample_scores_output,
+            scoring_version=scoring_version,
         )
     normalized_normalizer = _normalize_normalizer(
         language=language,
@@ -207,6 +229,8 @@ def evaluate_asr_files(
             normalizer=normalized_normalizer,
             scorer=normalized_scorer,
             input_files=input_files,
+            sample_scores_output=sample_scores_output,
+            scoring_version=scoring_version,
         )
     raise ValueError(f"Unsupported ASR metric for language={language}: {metric}")
 
@@ -220,17 +244,49 @@ def _evaluate_regular(
     normalizer: str,
     scorer: str,
     input_files: EvaluationFiles,
+    sample_scores_output: TextIO | None = None,
+    scoring_version: str = "v1",
 ) -> EvaluationReport:
     input_contract = _ASR_CONTRACTS[metric]
     normalizer_node, normalizer_label = _normalization_node(
         language=language, normalizer=normalizer
     )
     scoring_node, score_label = _scoring_node(metric=metric, scorer=scorer)
+    component_version = scoring_version if scoring_version == "v2" else None
     components = (
         _normalizer_component(language=language, normalizer_label=normalizer_label),
-        node_component(_scoring_node_id(score_label)),
+        node_component(_scoring_node_id(score_label), version=component_version),
     )
     pipeline_id = build_atomic_pipeline_id("asr", language, metric, components)
+    key_mode = "v2" if scoring_version == "v2" else "legacy"
+    use_statistics = scorer in {"wenet", "token", "token_mer"}
+    accumulator = AsrStatisticsAccumulator(
+        on_sample=(
+            edit_sample_writer(
+                sample_scores_output,
+                canonical_metric(metric),
+                pipeline_id,
+                ref_file,
+                hyp_file,
+                allow_legacy_whitespace=(key_mode == "legacy" and scorer == "wenet"),
+            )
+            if sample_scores_output is not None and use_statistics
+            else None
+        )
+    )
+
+    def score_with_statistics(files: KeyTextFiles):
+        if not use_statistics:
+            return scoring_node(files)
+        if scorer == "wenet":
+            return scoring_node(
+                files,
+                statistics=accumulator,
+                version=scoring_version,
+                key_mode=key_mode,
+            )
+        return scoring_node(files, statistics=accumulator)
+
     spec = PipelineSpec(
         pipeline_id=pipeline_id,
         task="ASR",
@@ -238,12 +294,39 @@ def _evaluate_regular(
         metric=metric,
         nodes=(
             normalizer_node,
-            scoring_node,
+            score_with_statistics,
         ),
     )
     try:
         _, trace = run_pipeline(spec, KeyTextFiles(ref_file=ref_file, hyp_file=hyp_file))
         scoring_result = trace[-1].details["result"]
+        if use_statistics:
+            scoring_result.update(accumulator.result_fields())
+        details = {
+            "scoring_result": scoring_result,
+            "execution_metric": metric,
+            "input_contract": input_contract.as_dict(),
+            "input_files": input_files.as_dict(),
+            "asr_statistics_schema": "sure.asr.statistics.v1",
+            "sample_scores_status": (
+                "written"
+                if sample_scores_output is not None and use_statistics
+                else "unavailable"
+                if sample_scores_output is not None
+                else "not_requested"
+            ),
+        }
+        if sample_scores_output is not None and not use_statistics:
+            details["sample_scores_unavailable_reason"] = "scorer=sctk_sclite"
+        if sample_scores_output is not None and use_statistics:
+            details["sample_scores_count"] = accumulator.num_sentences
+            details["derived_metrics"] = accumulator.derived_metrics()
+        elif use_statistics:
+            details["derived_metrics"] = accumulator.derived_metrics()
+        else:
+            derived = _derived_from_result(scoring_result)
+            if derived is not None:
+                details["derived_metrics"] = derived
         return EvaluationReport(
             task="ASR",
             language=language,
@@ -254,12 +337,7 @@ def _evaluate_regular(
             input_contract=input_contract,
             input_files=input_files,
             computation_node_ids=component_trace_ids(components),
-            details={
-                "scoring_result": scoring_result,
-                "execution_metric": metric,
-                "input_contract": input_contract.as_dict(),
-                "input_files": input_files.as_dict(),
-            },
+            details=details,
         )
     finally:
         _cleanup_trace_temp_files(locals().get("trace", ()))
@@ -271,17 +349,35 @@ def _evaluate_codeswitch(
     *,
     metric: str,
     input_files: EvaluationFiles,
+    sample_scores_output: TextIO | None = None,
+    scoring_version: str = "v1",
 ) -> EvaluationReport:
     if metric != "mer":
         raise ValueError(f"Unsupported code-switch ASR metric: {metric}")
 
     input_contract = _ASR_CONTRACTS[metric]
     trace: tuple[PipelineNodeResult, ...] = ()
+    component_version = scoring_version if scoring_version == "v2" else None
     components = (
         node_component("normalization/aispeech_norm", profile="cs"),
-        node_component("scoring/wenet_mer"),
+        node_component("scoring/wenet_mer", version=component_version),
     )
     pipeline_id = build_atomic_pipeline_id("asr", "cs", "mer", components)
+    key_mode = "v2" if scoring_version == "v2" else "legacy"
+    accumulator = AsrStatisticsAccumulator(
+        on_sample=(
+            edit_sample_writer(
+                sample_scores_output,
+                canonical_metric(metric),
+                pipeline_id,
+                ref_file,
+                hyp_file,
+                allow_legacy_whitespace=(key_mode == "legacy"),
+            )
+            if sample_scores_output is not None
+            else None
+        )
+    )
     try:
         normalized_files, norm_result = normalize_codeswitch_asr_files(
             KeyTextFiles(ref_file=ref_file, hyp_file=hyp_file)
@@ -289,9 +385,26 @@ def _evaluate_codeswitch(
         _, score_result = score_codeswitch_mer(
             normalized_files,
             normalization_details=norm_result.details,
+            statistics=accumulator,
+            version=scoring_version,
+            key_mode=key_mode,
         )
         trace = (norm_result, score_result)
         scoring_result = score_result.details["result"]
+        scoring_result.update(accumulator.result_fields())
+        details = {
+            "scoring_result": scoring_result,
+            "execution_metric": metric,
+            "input_contract": input_contract.as_dict(),
+            "input_files": input_files.as_dict(),
+            "asr_statistics_schema": "sure.asr.statistics.v1",
+            "sample_scores_status": (
+                "written" if sample_scores_output is not None else "not_requested"
+            ),
+            "derived_metrics": accumulator.derived_metrics(),
+        }
+        if sample_scores_output is not None:
+            details["sample_scores_count"] = accumulator.num_sentences
         return EvaluationReport(
             task="ASR",
             language="cs",
@@ -302,15 +415,29 @@ def _evaluate_codeswitch(
             input_contract=input_contract,
             input_files=input_files,
             computation_node_ids=component_trace_ids(components),
-            details={
-                "scoring_result": scoring_result,
-                "execution_metric": metric,
-                "input_contract": input_contract.as_dict(),
-                "input_files": input_files.as_dict(),
-            },
+            details=details,
         )
     finally:
         _cleanup_trace_temp_files(trace)
+
+
+def _derived_from_result(result: dict) -> dict | None:
+    num_sentences = result.get("num_sentences")
+    sentence_errors = result.get("sentence_errors")
+    if not isinstance(num_sentences, int) or not isinstance(sentence_errors, int):
+        return None
+    ser = sentence_errors / num_sentences if num_sentences > 0 else None
+    return {
+        "ser": {
+            "score": ser,
+            "sentence_errors": sentence_errors,
+            "num_sentences": num_sentences,
+            "unit": "fraction",
+            "higher_is_better": False,
+            "source": "engine_report",
+            "definition": ("utterances with sub+del+ins>0 divided by scored reference utterances"),
+        }
+    }
 
 
 def _normalize_metric(*, language: str, metric: str) -> str:
@@ -491,10 +618,11 @@ def _scoring_node(*, metric: str, scorer: str):
     if scorer == "token" and metric == "cer_canonical":
         return score_token_cer, "token_cer"
     if scorer == "token_mer" and metric in {"mer_canonical", "wer_canonical"}:
-        return (
-            lambda files: score_token_mer(files, metric=metric),
-            "token_mer",
-        )
+
+        def _score_token_mer_with_statistics(files, *, statistics=None):
+            return score_token_mer(files, metric=metric, statistics=statistics)
+
+        return _score_token_mer_with_statistics, "token_mer"
     if scorer == "wenet":
         if metric == "cer":
             return score_wenet_cer, "wenet_cer"

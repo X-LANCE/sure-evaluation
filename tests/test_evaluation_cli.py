@@ -120,7 +120,7 @@ def test_metric_routes_lists_exact_language_and_metric_variants() -> None:
     assert result.exit_code == 0, result.stdout
     payload = json.loads(result.stdout)
     assert payload["schema"] == "sure.metric.routes.v1"
-    assert payload["count"] == 6
+    assert payload["count"] == 11
     assert payload["default_pipeline_id"] == (
         "asr.zh.cer.wetext_norm_zh_itn_v1.wenet_cer_v1"
     )
@@ -131,6 +131,11 @@ def test_metric_routes_lists_exact_language_and_metric_variants() -> None:
         "asr.zh.cer.giga_norm_chn_v1.wenet_cer_v1",
         "asr.zh.cer.xnorm_zh_v1.wenet_cer_v1",
         "asr.zh.cer.etc_canonicalization_zh_v1.wenet_cer_v1",
+        "asr.zh.cer.wetext_norm_zh_itn_v1.wenet_cer_v2",
+        "asr.zh.cer.aispeech_norm_zh_v1.wenet_cer_v2",
+        "asr.zh.cer.giga_norm_chn_v1.wenet_cer_v2",
+        "asr.zh.cer.xnorm_zh_v1.wenet_cer_v2",
+        "asr.zh.cer.etc_canonicalization_zh_v1.wenet_cer_v2",
     }
     assert all(route["language"] == "zh" for route in payload["routes"])
     assert all(route["metric"] == "cer" for route in payload["routes"])
@@ -318,7 +323,12 @@ def test_metric_run_executes_pipeline_file_and_writes_outputs(tmp_path: Path) ->
     stdout_payload = json.loads(run_result.stdout)
     assert stdout_payload["status"] == "ok"
     assert stdout_payload["pipeline_id"] == "asr.zh.cer.wetext_norm_zh_itn_v1.wenet_cer_v1"
-    assert stdout_payload["report_path"] == str(output_dir / "report.json")
+    publish = stdout_payload["asr_publish"]
+    snapshot = output_dir / ".asr_transactions" / publish["transaction_id"]
+    assert stdout_payload["report_path"] == str(snapshot / "report.json")
+    assert stdout_payload["pipeline_description_path"] == str(snapshot / "pipeline_description.json")
+    assert stdout_payload["sample_scores_path"] == str(snapshot / "sample_scores.jsonl")
+    assert stdout_payload["asr_manifest_path"] == str(snapshot / "asr_outputs.json")
     assert "node-local environments are not validated" in stdout_payload["environment_note"]
     assert stdout_payload["node_config_paths"] == [
         "src/sure_eval/evaluation/nodes/normalization/wetext_norm/manifest.yaml",
@@ -326,6 +336,8 @@ def test_metric_run_executes_pipeline_file_and_writes_outputs(tmp_path: Path) ->
     ]
     assert (output_dir / "report.json").exists()
     assert (output_dir / "pipeline_description.json").exists()
+    assert (output_dir / "report.json").read_bytes() == (snapshot / "report.json").read_bytes()
+    assert json.loads((output_dir / "asr_outputs.json").read_text(encoding="utf-8"))["status"] == "completed"
     report_payload = json.loads((output_dir / "report.json").read_text(encoding="utf-8"))
     assert report_payload["score"] == 0.0
     assert report_payload["pipeline_trace"][0]["node_id"] == "normalization/wetext_norm"
@@ -1477,3 +1489,51 @@ def test_kws_rejects_old_pipeline_identity_and_removed_accuracy(tmp_path: Path) 
     result = runner.invoke(app, ['metric', 'describe', 'kws', '--metric', 'accuracy',
                                  '--output', str(tmp_path / 'accuracy.json')])
     assert result.exit_code != 0
+
+
+def test_metric_run_asr_snapshot_without_wetext(tmp_path: Path) -> None:
+    runner = CliRunner()
+    pipeline_path = tmp_path / "pipeline.json"
+    ref_file = tmp_path / "ref.txt"
+    hyp_file = tmp_path / "hyp.txt"
+    output_dir = tmp_path / "out"
+    _write_key_text(ref_file, [("a", "hello world")])
+    _write_key_text(hyp_file, [("a", "hello world")])
+    describe = runner.invoke(
+        app,
+        [
+            "metric",
+            "describe",
+            "asr",
+            "--pipeline-id",
+            "asr.en.wer.whisper_norm_english_v1.wenet_wer_v1",
+            "--output",
+            str(pipeline_path),
+            "--json",
+        ],
+    )
+    assert describe.exit_code == 0, describe.stdout
+    run = runner.invoke(
+        app,
+        [
+            "metric",
+            "run",
+            "--pipeline",
+            str(pipeline_path),
+            "--ref-file",
+            str(ref_file),
+            "--hyp-file",
+            str(hyp_file),
+            "--output-dir",
+            str(output_dir),
+            "--json",
+        ],
+    )
+    assert run.exit_code == 0, run.stdout
+    payload = json.loads(run.stdout)
+    assert payload["status"] == "ok"
+    assert payload["derived_metrics"]["ser"]["score"] == 0.0
+    snapshot = output_dir / ".asr_transactions" / payload["asr_publish"]["transaction_id"]
+    assert payload["report_path"] == str(snapshot / "report.json")
+    assert (snapshot / "sample_scores.jsonl").is_file()
+    assert (output_dir / "report.json").read_bytes() == (snapshot / "report.json").read_bytes()

@@ -226,3 +226,71 @@ GigaSpeechBench language profiles. Install it with `pip install -e ".[giga]"`.
 
 The node README records the paper, upstream license, vendored revision, and
 reproduction notes: [giga_norm README](../../src/sure_eval/evaluation/nodes/normalization/giga_norm/README.md).
+
+## Sentence Error Rate And Sample Statistics
+
+ASR transcript routes report `details.derived_metrics.ser` alongside the primary
+CER/WER/MER score. `SER = sentence_errors / num_sentences`, where a sentence is
+one actually scored reference utterance and is an error when
+`sub + del + ins > 0`. A zero-token reference still counts as a sentence; it
+has `score: null`, and an insertion-only empty reference is an error sentence.
+Extra hypothesis keys do not enter the denominator.
+
+Successful transcript runs write `sample_scores.jsonl` with one row per scored
+reference occurrence (`ref_index`, original and normalized text, `hyp_missing`,
+`sentence_error`, and integer `details`). The files are staged and published
+together with `report.json`, `pipeline_description.json`, and
+`asr_outputs.json`; a failed publish restores the previous complete result.
+
+WeNet CER/MER legacy v1 routes retain their historical scoring identity. When
+the legacy parser cannot represent a full key (for example multi-character
+non-ASCII keys or colliding keys), v1 fails with `ASR_KEY_ALIGNMENT_UNSAFE`
+instead of emitting misaligned statistics; use the explicit key-safe v2 route.
+SCTK is an explicit low-level scorer: it writes no sample file, and reports SER
+only when one unambiguous per-sentence report source covers every input id.
+
+## Publishing Transactions And Input Contract
+
+ASR publication is transaction-bound. Each successful run writes immutable
+files under `<output_dir>/.asr_transactions/<transaction_id>/` and the flat
+files in `<output_dir>/` are the latest compatibility view. CLI/Harness
+summaries use the transaction snapshot (`asr_publish`) and must not re-read the
+shared flat `asr_outputs.json` after the publish lock is released. A concurrent
+run can therefore publish a new latest result without changing an earlier
+call's transaction id, sample count, SER, or file digests.
+
+Before replacing flat files the publisher writes a recoverable transaction
+record and marks `asr_outputs.json` as `in_progress`; a failed or interrupted
+publish restores the previous complete result, and a later run recovers a
+prepared transaction. Readers reject `in_progress`/incomplete manifests.
+
+Public ASR key-text inputs must contain `<key><TAB><text>` on every nonblank
+line. A nonblank line without a tab is rejected with its input path and line
+number before normalization; it never produces a successful report, sample
+file, or manifest. Multi-character Chinese IDs require an explicit key-safe v2
+route such as `asr.zh.cer.wetext_norm_zh_itn_v1.wenet_cer_v2`; the default route
+remains v1.
+
+SCTK `.prf` IDs may be wrapped in paired parentheses (`id: (sure-000001)`).
+The parser normalizes only that outer pair and verifies unique IDs and full
+`id_map` coverage from a single sentence source; if `.dtl` lacks IDs, a
+verifiable `.prf` source may still provide SER when its counts agree with the
+primary aggregate.
+
+## Legacy Key Failure And Recovery Details
+
+A nonempty legacy v1 input key that cannot produce a parsed scorer id (for
+example `!` followed by an empty body in CER) is rejected with
+`ASR_KEY_ALIGNMENT_UNSAFE`; it is not silently skipped. The explicit key-safe
+route `asr.zh.cer.wetext_norm_zh_itn_v1.wenet_cer_v2` preserves such keys and
+reports a zero-token row with `score: null` and `sentence_error: false`; the
+default route remains v1.
+
+Before staging publishes a transcript result it independently verifies that
+sample rows, `scoring_result.num_sentences`, `scoring_result.num_ref_utts` (or
+`mer_details` for code-switch), and `derived_metrics.ser` agree. Recovery treats
+an already-completed transaction manifest with matching digests as committed;
+otherwise it marks the root manifest `in_progress` before restoring backups so
+a second interruption cannot expose a mixed completed result. Interaction
+between the immutable transaction snapshot and the flat latest view is
+described above.

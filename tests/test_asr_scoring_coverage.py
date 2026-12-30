@@ -91,7 +91,7 @@ def test_asr_zh_cer_rejects_inputs_without_tab_separator(tmp_path: Path) -> None
     ref_file.write_text("utt1 今天天气很好\nutt2 我们一起去公园\n", encoding="utf-8")
     hyp_file.write_text("utt1 今天天气很好\nutt2 我们一起去公园\n", encoding="utf-8")
 
-    with pytest.raises(ValueError, match="tab-separated"):
+    with pytest.raises(ValueError, match="ASR_KEY_FORMAT_UNSUPPORTED") as excinfo:
         evaluate_asr_files(
             str(ref_file),
             str(hyp_file),
@@ -99,6 +99,7 @@ def test_asr_zh_cer_rejects_inputs_without_tab_separator(tmp_path: Path) -> None
             metric="cer",
             normalizer="punctuation_strip",
         )
+    assert f"{ref_file}:1" in str(excinfo.value)
 
 
 def test_asr_en_wer_rejects_inputs_that_score_zero_reference_tokens(tmp_path: Path) -> None:
@@ -106,8 +107,8 @@ def test_asr_en_wer_rejects_inputs_that_score_zero_reference_tokens(tmp_path: Pa
 
     ref_file = tmp_path / "ref.txt"
     hyp_file = tmp_path / "hyp.txt"
-    ref_file.write_text("utt1 hello world\n", encoding="utf-8")
-    hyp_file.write_text("utt1 hello world\n", encoding="utf-8")
+    ref_file.write_text("utt1\t\n", encoding="utf-8")
+    hyp_file.write_text("utt1\t\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="zero reference tokens"):
         evaluate_asr_files(str(ref_file), str(hyp_file), language="en", metric="wer")

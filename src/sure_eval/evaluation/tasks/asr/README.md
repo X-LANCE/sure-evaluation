@@ -73,3 +73,15 @@ README](../../nodes/normalization/etc_canonicalization/README.md).
 
 `scoring/sctk_sclite` is an optional binary-backed scorer wrapping NIST SCTK
 `sclite`; default ASR pipelines continue to use WeNet-compatible scorers.
+
+## SER and sample output
+
+ASR transcript results include `sample_scores.jsonl`, `derived_metrics.ser`,
+and an `asr_outputs.json` completion manifest. SER counts utterances with any
+edit (`sub + del + ins > 0`) over scored reference utterances, not average
+per-utterance WER/CER. Empty references still count as sentences; zero-token
+rows have `score: null`. Output publication is staged and rolled back on
+failure. Legacy WeNet v1 rejects ambiguous key parsing with
+`ASR_KEY_ALIGNMENT_UNSAFE`; use the explicit v2 pipeline ID for key-safe
+Chinese/multi-character IDs. SCTK produces no sample file and only emits SER
+when per-sentence IDs and coverage can be verified from a single report source.

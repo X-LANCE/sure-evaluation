@@ -169,11 +169,16 @@ def test_xnorm_routes_are_describable_for_every_profile() -> None:
         for route in routes["routes"]
         if "xnorm_" in str(route.get("pipeline_id"))
     }
-    expected = {
-        f"asr.{language}.{'cer' if language in {'ar', 'ja', 'ko', 'th', 'zh'} else 'wer'}."
-        f"xnorm_{language}_v1.wenet_{'cer' if language in {'ar', 'ja', 'ko', 'th', 'zh'} else 'wer'}_v1"
-        for language in SUPPORTED_PROFILES
-    }
+    expected = set()
+    for language in SUPPORTED_PROFILES:
+        metric = "cer" if language in {"ar", "ja", "ko", "th", "zh"} else "wer"
+        expected.add(
+            f"asr.{language}.{metric}.xnorm_{language}_v1.wenet_{metric}_v1"
+        )
+        if metric == "cer":
+            expected.add(
+                f"asr.{language}.{metric}.xnorm_{language}_v1.wenet_{metric}_v2"
+            )
     assert route_ids == expected
     for pipeline_id in sorted(expected):
         description = describe_pipeline(pipeline_id=pipeline_id)

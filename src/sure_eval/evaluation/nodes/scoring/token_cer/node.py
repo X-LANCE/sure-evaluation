@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import unicodedata
 
+from sure_eval.evaluation.core.edit_statistics import AsrStatisticsAccumulator
 from sure_eval.evaluation.core.types import KeyTextFiles, PipelineNodeResult
 from sure_eval.evaluation.nodes.normalization.aispeech_norm.node import _parse_key_text_line
 from sure_eval.evaluation.nodes.normalization.canonical_itn.chain import tokenize
@@ -33,12 +34,16 @@ def _require_rapidfuzz():
     except ImportError as exc:  # pragma: no cover - environment dependent
         raise ImportError(
             "scoring/token_cer requires the 'rapidfuzz' package. "
-            "Install it with: pip install \"sure-evaluation[canonical]\"."
+            'Install it with: pip install "sure-evaluation[canonical]".'
         ) from exc
     return Levenshtein
 
 
-def score_token_cer(files: KeyTextFiles) -> tuple[KeyTextFiles, PipelineNodeResult]:
+def score_token_cer(
+    files: KeyTextFiles,
+    *,
+    statistics: AsrStatisticsAccumulator | None = None,
+) -> tuple[KeyTextFiles, PipelineNodeResult]:
     """Score canonical key-text files with token-level edit distance."""
 
     return score_key_text_tokens(
@@ -48,6 +53,7 @@ def score_token_cer(files: KeyTextFiles) -> tuple[KeyTextFiles, PipelineNodeResu
         node_id=NODE_ID,
         version=NODE_VERSION,
         internal_stages=INTERNAL_STAGES,
+        statistics=statistics,
     )
 
 
@@ -59,10 +65,12 @@ def score_key_text_tokens(
     node_id: str,
     version: str,
     internal_stages: tuple[str, ...],
+    statistics: AsrStatisticsAccumulator | None = None,
 ) -> tuple[KeyTextFiles, PipelineNodeResult]:
     """Shared token-level scorer for canonical ASR routes."""
 
     levenshtein = _require_rapidfuzz()
+    accumulator = statistics if statistics is not None else AsrStatisticsAccumulator()
 
     ref_rows = _read_rows(files.ref_file)
     hyp_rows = dict(_read_rows(files.hyp_file))
@@ -93,6 +101,18 @@ def score_key_text_tokens(
         dele += d
         ins += i
         cor += len(ref_tokens) - s - d
+        accumulator.observe(
+            key,
+            ref_text,
+            hyp_rows.get(key, ""),
+            {
+                "all": len(ref_tokens),
+                "cor": len(ref_tokens) - s - d,
+                "sub": s,
+                "del": d,
+                "ins": i,
+            },
+        )
 
     result: dict = {
         "all": total_ref,
@@ -127,6 +147,7 @@ def score_key_text_tokens(
         )
 
     score = (sub + dele + ins) / total_ref
+    result.update(accumulator.result_fields())
     result[score_key] = score
     result[f"{score_key}_percent"] = score * 100
     result["score"] = score

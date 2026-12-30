@@ -68,3 +68,10 @@ pip install -e ".[canonical]"
   metric meaning.
 - Missing hypothesis utterances are scored as empty hypotheses.
 - Zero covered reference tokens raise instead of reporting 0.0.
+
+## Statistics
+
+Every scored reference row contributes one sentence to SER: an error sentence
+has `sub + del + ins > 0`. The writer shares the token scorer's counts,
+including spacing repair. `sample_scores.jsonl` preserves original text,
+normalized text and integer details; zero-token references use `score: null`.
