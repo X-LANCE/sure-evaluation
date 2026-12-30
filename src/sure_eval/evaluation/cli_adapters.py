@@ -282,7 +282,9 @@ def validate_pipeline_identity(pipeline: dict[str, Any]) -> dict[str, Any]:
             f"Pipeline identity mismatch for nodes: expected {expected_node_ids!r}, "
             f"found {actual_node_ids!r}"
         )
-    for actual_node, expected_node in zip(pipeline.get("nodes") or (), expected["nodes"], strict=True):
+    for actual_node, expected_node in zip(
+        pipeline.get("nodes") or (), expected["nodes"], strict=True
+    ):
         for field in ("version", "stage"):
             if field in actual_node and actual_node[field] != expected_node[field]:
                 raise ValueError(
@@ -473,9 +475,11 @@ def run_pipeline_spec(
                 cli_values.pop(key, None)
     kwargs.update({key: value for key, value in cli_values.items() if value is not None})
     if task == "kws":
-        for key, value in {"target_fa_per_hour": target_fa_per_hour,
-                           "include_roc": include_roc,
-                           "match_tolerance_sec": match_tolerance_sec}.items():
+        for key, value in {
+            "target_fa_per_hour": target_fa_per_hour,
+            "include_roc": include_roc,
+            "match_tolerance_sec": match_tolerance_sec,
+        }.items():
             if value is not None:
                 kwargs[key] = value
     uses_audio_samples = task in AUDIO_SAMPLE_TASKS or "samples_jsonl" in (
@@ -505,6 +509,36 @@ def run_pipeline_spec(
         "environment_note": ENVIRONMENT_NOTE,
         "node_config_paths": _node_config_paths(pipeline),
     }
+    if str(task).upper() == "ASR":
+        details = report.details if isinstance(report.details, dict) else {}
+        manifest_path = output_path / "asr_outputs.json"
+        manifest = {}
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                manifest = {}
+        status = str(
+            manifest.get("sample_scores_status")
+            or details.get("sample_scores_status")
+            or "not_requested"
+        )
+        summary["asr_statistics_schema"] = details.get("asr_statistics_schema")
+        summary["sample_scores_status"] = status
+        if details.get("sample_scores_count") is not None:
+            summary["sample_scores_count"] = details.get("sample_scores_count")
+        if manifest.get("sample_scores_count") is not None:
+            summary["sample_scores_count"] = manifest.get("sample_scores_count")
+        if manifest.get("transaction_id"):
+            summary["transaction_id"] = manifest["transaction_id"]
+        if manifest_path.is_file():
+            summary["asr_manifest_path"] = str(manifest_path)
+        if status == "written":
+            sample_path = output_path / "sample_scores.jsonl"
+            if sample_path.is_file():
+                summary["sample_scores_path"] = str(sample_path)
+        if details.get("derived_metrics") is not None:
+            summary["derived_metrics"] = details["derived_metrics"]
     if task == "full_duplex":
         selected_result = report.details["results"][report.metric]
         sample_count = selected_result["sample_count"]

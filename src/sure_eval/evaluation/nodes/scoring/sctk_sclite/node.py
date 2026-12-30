@@ -299,6 +299,9 @@ def _parse_sclite_result(report_texts: dict[str, str], *, metric: str) -> dict[s
     errors = counts["sub"] + counts["del"] + counts["ins"]
     score = 0.0 if ref_units == 0 else errors / ref_units
     percent = score * 100
+    num_sentences = counts["num_sentences"]
+    sentence_errors = counts["sentence_errors"]
+    ser = sentence_errors / num_sentences if num_sentences > 0 else None
     return {
         "metric_name": metric,
         "score": score,
@@ -310,8 +313,10 @@ def _parse_sclite_result(report_texts: dict[str, str], *, metric: str) -> dict[s
         "del": counts["del"],
         "ins": counts["ins"],
         "errors": errors,
-        "num_sentences": counts["num_sentences"],
-        "sentence_errors": counts["sentence_errors"],
+        "num_sentences": num_sentences,
+        "sentence_errors": sentence_errors,
+        "ser": ser,
+        "ser_percent": ser * 100.0 if ser is not None else None,
         "aggregation": "sctk_sclite_dtl_scores",
     }
 

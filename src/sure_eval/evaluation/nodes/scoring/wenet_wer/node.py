@@ -5,6 +5,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+from sure_eval.evaluation.core.edit_statistics import AsrStatisticsAccumulator
+from sure_eval.evaluation.core.key_text import iter_key_text_rows
 from sure_eval.evaluation.core.types import KeyTextFiles, PipelineNodeResult
 from sure_eval.evaluation.nodes.scoring.wenet_wer.wenet_compute_cer import compute_wer
 
@@ -13,10 +15,24 @@ INTERNAL_STAGES = ("tokenization", "case_normalization", "edit_distance")
 _MISSING_KEYS_SAMPLE_LIMIT = 10
 
 
-def score_wenet_wer(files: KeyTextFiles) -> tuple[KeyTextFiles, PipelineNodeResult]:
+def score_wenet_wer(
+    files: KeyTextFiles,
+    *,
+    statistics: AsrStatisticsAccumulator | None = None,
+    version: str = NODE_VERSION,
+    key_mode: str = "legacy",
+) -> tuple[KeyTextFiles, PipelineNodeResult]:
     """Score normalized key-text files with WeNet WER semantics."""
 
-    result = _compute_wer_with_coverage(files.ref_file, files.hyp_file, tochar=False)
+    accumulator = statistics if statistics is not None else AsrStatisticsAccumulator()
+    result = _compute_wer_with_coverage(
+        files.ref_file,
+        files.hyp_file,
+        tochar=False,
+        statistics=accumulator,
+        key_mode=key_mode,
+    )
+    result.update(accumulator.result_fields())
     _require_scored_tokens(result, metric="wer", ref_file=files.ref_file, hyp_file=files.hyp_file)
     score = _rate(result)
     result["wer"] = score
@@ -27,17 +43,31 @@ def score_wenet_wer(files: KeyTextFiles) -> tuple[KeyTextFiles, PipelineNodeResu
         PipelineNodeResult(
             stage="scoring",
             node_id="scoring/wenet_wer",
-            version=NODE_VERSION,
+            version=version,
             details={"metric": "wer", "result": result},
             internal_stages=INTERNAL_STAGES,
         ),
     )
 
 
-def score_wenet_cer(files: KeyTextFiles) -> tuple[KeyTextFiles, PipelineNodeResult]:
+def score_wenet_cer(
+    files: KeyTextFiles,
+    *,
+    statistics: AsrStatisticsAccumulator | None = None,
+    version: str = NODE_VERSION,
+    key_mode: str = "legacy",
+) -> tuple[KeyTextFiles, PipelineNodeResult]:
     """Score normalized key-text files with WeNet CER semantics."""
 
-    result = _compute_wer_with_coverage(files.ref_file, files.hyp_file, tochar=True)
+    accumulator = statistics if statistics is not None else AsrStatisticsAccumulator()
+    result = _compute_wer_with_coverage(
+        files.ref_file,
+        files.hyp_file,
+        tochar=True,
+        statistics=accumulator,
+        key_mode=key_mode,
+    )
+    result.update(accumulator.result_fields())
     _require_scored_tokens(result, metric="cer", ref_file=files.ref_file, hyp_file=files.hyp_file)
     score = _rate(result)
     result["cer"] = score
@@ -48,18 +78,31 @@ def score_wenet_cer(files: KeyTextFiles) -> tuple[KeyTextFiles, PipelineNodeResu
         PipelineNodeResult(
             stage="scoring",
             node_id="scoring/wenet_cer",
-            version=NODE_VERSION,
+            version=version,
             details={"metric": "cer", "result": result},
             internal_stages=INTERNAL_STAGES,
         ),
     )
 
 
-def score_codeswitch_mer(files: KeyTextFiles, *, normalization_details: dict) -> tuple[KeyTextFiles, PipelineNodeResult]:
+def score_codeswitch_mer(
+    files: KeyTextFiles,
+    *,
+    normalization_details: dict,
+    statistics: AsrStatisticsAccumulator | None = None,
+    version: str = NODE_VERSION,
+    key_mode: str = "legacy",
+) -> tuple[KeyTextFiles, PipelineNodeResult]:
     """Score code-switch ASR with the same MER/WER/CER decomposition as legacy ASR."""
 
     side_outputs = normalization_details["side_outputs"]
-    mer_result = _compute_wer_with_coverage(side_outputs["ref_file"], side_outputs["hyp_file"])
+    accumulator = statistics if statistics is not None else AsrStatisticsAccumulator()
+    mer_result = _compute_wer_with_coverage(
+        side_outputs["ref_file"],
+        side_outputs["hyp_file"],
+        statistics=accumulator,
+        key_mode=key_mode,
+    )
     _require_scored_tokens(
         mer_result,
         metric="mer",
@@ -68,8 +111,17 @@ def score_codeswitch_mer(files: KeyTextFiles, *, normalization_details: dict) ->
     )
     # zh-only / en-only side scores may legitimately cover zero tokens
     # (e.g. a monolingual subset), so they stay lenient.
-    cer_result = _compute_wer_with_coverage(side_outputs["ref_zh_file"], side_outputs["hyp_zh_file"], tochar=True)
-    wer_result = _compute_wer_with_coverage(side_outputs["ref_en_file"], side_outputs["hyp_en_file"])
+    cer_result = _compute_wer_with_coverage(
+        side_outputs["ref_zh_file"],
+        side_outputs["hyp_zh_file"],
+        tochar=True,
+        key_mode=key_mode,
+    )
+    wer_result = _compute_wer_with_coverage(
+        side_outputs["ref_en_file"],
+        side_outputs["hyp_en_file"],
+        key_mode=key_mode,
+    )
     mer_score = _rate(mer_result)
     cer_score = _rate(cer_result)
     wer_score = _rate(wer_result)
@@ -77,6 +129,7 @@ def score_codeswitch_mer(files: KeyTextFiles, *, normalization_details: dict) ->
         "mer": mer_score,
         "wer": wer_score,
         "cer": cer_score,
+        **accumulator.result_fields(),
         "mer_percent": mer_score * 100,
         "wer_percent": wer_score * 100,
         "cer_percent": cer_score * 100,
@@ -90,14 +143,21 @@ def score_codeswitch_mer(files: KeyTextFiles, *, normalization_details: dict) ->
         PipelineNodeResult(
             stage="scoring",
             node_id="scoring/wenet_mer",
-            version=NODE_VERSION,
+            version=version,
             details={"metric": "mer", "result": result},
             internal_stages=("mixed_token_scoring", "zh_cer_scoring", "en_wer_scoring"),
         ),
     )
 
 
-def _compute_wer_with_coverage(ref_file: str, hyp_file: str, *, tochar: bool = False) -> dict:
+def _compute_wer_with_coverage(
+    ref_file: str,
+    hyp_file: str,
+    *,
+    tochar: bool = False,
+    statistics: AsrStatisticsAccumulator | None = None,
+    key_mode: str = "legacy",
+) -> dict:
     """Run ``compute_wer`` with utterance-coverage accounting.
 
     ``compute_wer`` silently skips reference utterances whose key is absent
@@ -106,8 +166,8 @@ def _compute_wer_with_coverage(ref_file: str, hyp_file: str, *, tochar: bool = F
     partial or mismatched hypothesis file can never pass as a clean run.
     """
 
-    ref_keys = _read_utt_keys(ref_file)
-    hyp_keys = _read_utt_keys(hyp_file)
+    ref_keys = _read_utt_keys(ref_file, key_mode=key_mode)
+    hyp_keys = _read_utt_keys(hyp_file, key_mode=key_mode)
     hyp_key_set = set(hyp_keys)
     ref_key_set = set(ref_keys)
     missing_keys = [key for key in ref_keys if key not in hyp_key_set]
@@ -119,7 +179,13 @@ def _compute_wer_with_coverage(ref_file: str, hyp_file: str, *, tochar: bool = F
         if missing_keys:
             filled_hyp_file = _fill_missing_hyp_utts(hyp_file, missing_keys)
             scored_hyp_file = filled_hyp_file
-        result = compute_wer(ref_file, scored_hyp_file, tochar=tochar)
+        result = compute_wer(
+            ref_file,
+            scored_hyp_file,
+            tochar=tochar,
+            statistics=statistics,
+            key_mode=key_mode,
+        )
     finally:
         if filled_hyp_file is not None:
             Path(filled_hyp_file).unlink(missing_ok=True)
@@ -136,8 +202,10 @@ def _compute_wer_with_coverage(ref_file: str, hyp_file: str, *, tochar: bool = F
     return result
 
 
-def _read_utt_keys(path: str) -> list[str]:
-    # Key extraction mirrors compute_wer: the first whitespace-delimited token.
+def _read_utt_keys(path: str, *, key_mode: str = "legacy") -> list[str]:
+    if key_mode == "v2":
+        return [key for key, _ in iter_key_text_rows(path, allow_legacy_whitespace=False)]
+    # Legacy v1 behavior: the first whitespace-delimited token.
     keys: list[str] = []
     with open(path, "r", encoding="utf-8") as handle:
         for line in handle:

@@ -140,19 +140,28 @@ def find_pipeline_route(
 
     requested_pipeline_id = str(pipeline_id)
     for route in routes.get("routes") or ():
-        route_language = language or route.get("language") or _language_from_pipeline_id(requested_pipeline_id)
+        route_language = (
+            language or route.get("language") or _language_from_pipeline_id(requested_pipeline_id)
+        )
         if route_pipeline_id(route, language=route_language) == requested_pipeline_id:
             resolved = dict(route)
             if route_language and not resolved.get("language"):
                 resolved["language"] = route_language
             return resolved
-    raise ValueError(f"No configured route found for {routes.get('task', 'task')} (pipeline_id={pipeline_id})")
+    raise ValueError(
+        f"No configured route found for {routes.get('task', 'task')} (pipeline_id={pipeline_id})"
+    )
 
 
 def route_execution_metric(route: dict[str, Any]) -> str:
     """Return the executor-facing metric token declared by a route."""
 
-    return str(route.get("internal_executor_metric") or route.get("executor_metric") or route.get("metric") or "")
+    return str(
+        route.get("internal_executor_metric")
+        or route.get("executor_metric")
+        or route.get("metric")
+        or ""
+    )
 
 
 def route_execution_metrics(routes: tuple[dict[str, Any], ...]) -> tuple[str, ...]:
@@ -297,6 +306,7 @@ def describe_from_contracts(
     node_ids: tuple[str, ...],
     contracts: tuple[dict[str, Any], ...],
     node_version: str | None = None,
+    node_versions: dict[str, str] | None = None,
     task_config_path: Path,
     route_config_path: Path | None = None,
     conversion_steps: tuple[dict[str, Any], ...] = (),
@@ -308,7 +318,11 @@ def describe_from_contracts(
     executor: str = "",
 ) -> PipelineDescription:
     required_roles, optional_roles = merge_input_roles(contracts)
-    nodes = tuple(node_description(node_id, version=node_version) for node_id in node_ids)
+    per_node_versions = node_versions or {}
+    nodes = tuple(
+        node_description(node_id, version=per_node_versions.get(node_id, node_version))
+        for node_id in node_ids
+    )
     node_paths = tuple(node["manifest_path"] for node in nodes)
     return PipelineDescription(
         task=task,
@@ -386,7 +400,9 @@ def _language_from_pipeline_id(pipeline_id: str) -> str | None:
     return None
 
 
-def merge_input_roles(contracts: tuple[dict[str, Any], ...]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def merge_input_roles(
+    contracts: tuple[dict[str, Any], ...],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
     required: list[str] = []
     optional: list[str] = []
     for contract in contracts:
@@ -401,7 +417,9 @@ def merge_input_roles(contracts: tuple[dict[str, Any], ...]) -> tuple[tuple[str,
     return tuple(required), tuple(optional)
 
 
-def normalize_metric_list(metrics: str | list[str] | tuple[str, ...] | None, defaults: tuple[str, ...]) -> tuple[str, ...]:
+def normalize_metric_list(
+    metrics: str | list[str] | tuple[str, ...] | None, defaults: tuple[str, ...]
+) -> tuple[str, ...]:
     if metrics is None:
         return defaults
     if isinstance(metrics, str):

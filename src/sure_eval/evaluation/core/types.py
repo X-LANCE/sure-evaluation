@@ -8,6 +8,22 @@ from typing import Any
 
 
 @dataclass(frozen=True)
+class ScoredUtterance:
+    """One scored reference utterance, before serialization."""
+
+    ref_index: int
+    key: str
+    normalized_reference: str
+    normalized_hypothesis: str
+    counts: dict[str, int]
+    score: float | None
+    sentence_error: bool
+
+
+EditSampleCallback = Callable[[ScoredUtterance], None]
+
+
+@dataclass(frozen=True)
 class KeyTextFiles:
     """Reference and hypothesis files in key-tab-text format."""
 
