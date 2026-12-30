@@ -203,11 +203,9 @@ def _validate_staged_sample_scores(
     scoring = top_scoring
     if not isinstance(scoring, dict):
         return
-    count_source = scoring
     if not all(isinstance(scoring.get(name), int) for name in totals):
         nested = scoring.get("mer_details")
         if isinstance(nested, dict):
-            count_source = nested
             scoring = nested
     if all(isinstance(scoring.get(name), int) for name in totals):
         for name, value in totals.items():
