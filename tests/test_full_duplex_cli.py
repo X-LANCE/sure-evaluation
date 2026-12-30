@@ -174,6 +174,8 @@ def test_full_duplex_summary_fields_leave_other_task_summaries_unchanged(tmp_pat
     assert set(summary) == {
         "status", "task", "metric", "score", "pipeline_id", "output_dir", "report_path",
         "pipeline_description_path", "environment_note", "node_config_paths",
+        "asr_statistics_schema", "sample_scores_status", "sample_scores_count",
+        "sample_scores_path", "asr_manifest_path", "transaction_id", "derived_metrics",
     }
 
 

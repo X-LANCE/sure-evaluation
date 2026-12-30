@@ -615,10 +615,10 @@ def _scoring_node(*, metric: str, scorer: str):
     if scorer == "token" and metric == "cer_canonical":
         return score_token_cer, "token_cer"
     if scorer == "token_mer" and metric in {"mer_canonical", "wer_canonical"}:
-        return (
-            lambda files: score_token_mer(files, metric=metric),
-            "token_mer",
-        )
+        def _score_token_mer_with_statistics(files, *, statistics=None):
+            return score_token_mer(files, metric=metric, statistics=statistics)
+
+        return _score_token_mer_with_statistics, "token_mer"
     if scorer == "wenet":
         if metric == "cer":
             return score_wenet_cer, "wenet_cer"
