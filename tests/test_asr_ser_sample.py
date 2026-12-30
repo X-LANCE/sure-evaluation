@@ -70,3 +70,58 @@ def test_key_safe_v2_route(tmp_path: Path) -> None:
         .splitlines()
     ]
     assert [row["key"] for row in rows] == ["样本一", "样本二"]
+
+
+def test_legacy_v1_rejects_ambiguous_chinese_key_without_writer(tmp_path: Path) -> None:
+    import pytest
+
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("样本一\t你好\n样本二\t世界\n", encoding="utf-8")
+    hyp.write_text("样本一\t你好\n样本二\t世界\n", encoding="utf-8")
+    from sure_eval.evaluation.nodes.scoring.wenet_wer.node import score_wenet_cer
+    from sure_eval.evaluation.nodes.scoring.wenet_wer.wenet_compute_cer import compute_wer
+
+    with pytest.raises(ValueError, match="ASR_KEY_ALIGNMENT_UNSAFE"):
+        score_wenet_cer(
+            __import__("sure_eval.evaluation.core.types", fromlist=["KeyTextFiles"]).KeyTextFiles(
+                ref_file=str(ref), hyp_file=str(hyp)
+            )
+        )
+    with pytest.raises(ValueError, match="ASR_KEY_ALIGNMENT_UNSAFE"):
+        compute_wer(str(ref), str(hyp), tochar=True)
+
+
+def test_v1_collision_is_rejected(tmp_path: Path) -> None:
+    import pytest
+
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("样\t你好\n", encoding="utf-8")
+    hyp.write_text("样\t你好\n样本\t世界\n", encoding="utf-8")
+    from sure_eval.evaluation.nodes.scoring.wenet_wer.wenet_compute_cer import compute_wer
+
+    with pytest.raises(ValueError, match="ASR_KEY_ALIGNMENT_UNSAFE"):
+        compute_wer(str(ref), str(hyp), tochar=True)
+
+
+def test_failed_publish_restores_previous_complete_result(tmp_path: Path) -> None:
+    import pytest
+
+    pipeline_id = "asr.en.wer.whisper_norm_english_v1.wenet_wer_v1"
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("a\thello\n", encoding="utf-8")
+    hyp.write_text("a\thello\n", encoding="utf-8")
+    out = tmp_path / "out"
+    _run(tmp_path, pipeline_id, "a\thello\n", "a\thello\n")
+    # _run uses tmp_path/out; verify baseline
+    old = {name: (out / name).read_bytes() for name in ("report.json", "pipeline_description.json", "sample_scores.jsonl", "asr_outputs.json")}
+    (out / "sample_scores.jsonl").unlink()
+    (out / "sample_scores.jsonl").mkdir()
+    hyp.write_text("a\twrong\n", encoding="utf-8")
+    with pytest.raises(OSError):
+        _run(tmp_path, pipeline_id, "a\thello\n", "a\twrong\n")
+    for name in ("report.json", "pipeline_description.json", "asr_outputs.json"):
+        assert (out / name).read_bytes() == old[name]
+    assert (out / "sample_scores.jsonl").is_dir()

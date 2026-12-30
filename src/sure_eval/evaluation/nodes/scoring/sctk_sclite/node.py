@@ -172,7 +172,7 @@ def _score_sclite(
                 f"{completed.returncode}. Command: {command!r}. "
                 f"stdout={completed.stdout[-2000:]!r}; stderr={completed.stderr[-2000:]!r}"
             )
-        result = _parse_sclite_result(report_texts, metric=metric)
+        result = _parse_sclite_result(report_texts, metric=metric, id_map=id_map)
 
         details: dict[str, Any] = {
             "backend": "NIST SCTK sclite",
@@ -279,30 +279,67 @@ def _collect_report_texts(work_dir: Path, completed: subprocess.CompletedProcess
     return reports
 
 
-def _parse_sclite_result(report_texts: dict[str, str], *, metric: str) -> dict[str, Any]:
-    counts = _parse_dtl_scores(report_texts)
+def _select_report_source(report_texts: dict[str, str]) -> str | None:
+    priority = ("dtl", "prf", "sys", "sum", "stdout", "stderr")
+    for source in priority:
+        text = report_texts.get(source, "")
+        if text and _SCORES_RE.search(text):
+            return source
+    return None
+
+
+def _select_percent_source(report_texts: dict[str, str], *, preferred: str | None = None) -> str | None:
+    if preferred and _PERCENT_TOTAL_ERROR_RE.search(report_texts.get(preferred, "")):
+        return preferred
+    for source in ("sum", "sys", "stdout", "stderr", "dtl", "prf"):
+        if _PERCENT_TOTAL_ERROR_RE.search(report_texts.get(source, "")):
+            return source
+    return None
+
+
+def _parse_sentence_scores(text: str) -> list[tuple[str | None, dict[str, int]]]:
+    records: list[tuple[str | None, dict[str, int]]] = []
+    current_id: str | None = None
+    for line in text.splitlines():
+        id_match = re.search(r"\bid\s*[:=]\s*([^\s,;]+)", line, re.IGNORECASE)
+        if id_match:
+            current_id = id_match.group(1).strip()
+        match = _SCORES_RE.search(line)
+        if match:
+            row = {name: int(match.group(name)) for name in ("cor", "sub", "del", "ins")}
+            records.append((current_id, row))
+    return records
+
+
+def _parse_sclite_result(
+    report_texts: dict[str, str], *, metric: str, id_map: dict[str, str] | None = None
+) -> dict[str, Any]:
+    source = _select_report_source(report_texts)
+    counts = _parse_dtl_scores(report_texts, source=source)
     if counts is None:
-        percent = _parse_percent_total_error(report_texts)
+        percent_source = _select_percent_source(report_texts, preferred=source)
+        percent = _parse_percent_total_error(report_texts, source=percent_source)
+        source = percent_source
         if percent is None:
             available = ", ".join(sorted(key for key, value in report_texts.items() if value))
             raise ValueError(f"Could not parse sclite result from reports: {available}")
         score = percent / 100.0
-        return {
+        result: dict[str, Any] = {
             "metric_name": metric,
             "score": score,
             metric: score,
             f"{metric}_percent": percent,
             "aggregation": "sclite_percent_total_error",
+            "sctk_report_source": source,
+            "ser_unavailable_reason": "sctk_no_verified_sentence_source",
         }
+        return result
 
     ref_units = counts["cor"] + counts["sub"] + counts["del"]
     errors = counts["sub"] + counts["del"] + counts["ins"]
     score = 0.0 if ref_units == 0 else errors / ref_units
     percent = score * 100
-    num_sentences = counts["num_sentences"]
-    sentence_errors = counts["sentence_errors"]
-    ser = sentence_errors / num_sentences if num_sentences > 0 else None
-    return {
+    result = {
         "metric_name": metric,
         "score": score,
         metric: score,
@@ -313,34 +350,72 @@ def _parse_sclite_result(report_texts: dict[str, str], *, metric: str) -> dict[s
         "del": counts["del"],
         "ins": counts["ins"],
         "errors": errors,
-        "num_sentences": num_sentences,
-        "sentence_errors": sentence_errors,
-        "ser": ser,
-        "ser_percent": ser * 100.0 if ser is not None else None,
         "aggregation": "sctk_sclite_dtl_scores",
+        "sctk_report_source": source,
     }
+    sentences: list[tuple[str | None, dict[str, int]]] | None = None
+    if source is not None:
+        sentences = _parse_sentence_scores(report_texts.get(source, ""))
+    identity_ok = False
+    if sentences and len(sentences) == counts["num_sentences"]:
+        ids = [item[0] for item in sentences]
+        if all(ids) and len(set(ids)) == len(ids):
+            if id_map is None:
+                identity_ok = True
+            else:
+                identity_ok = set(ids) == set(id_map.values())
+    if identity_ok and sentences:
+        num_sentences = len(sentences)
+        sentence_errors = sum(
+            1
+            for _, row in sentences
+            if row["sub"] or row["del"] or row["ins"]
+        )
+        ser = sentence_errors / num_sentences if num_sentences > 0 else None
+        result.update(
+            {
+                "num_sentences": num_sentences,
+                "sentence_errors": sentence_errors,
+                "ser": ser,
+                "ser_percent": ser * 100.0 if ser is not None else None,
+            }
+        )
+    else:
+        result["ser_unavailable_reason"] = "sctk_sentence_identity_unverifiable"
+    return result
 
 
-def _parse_dtl_scores(report_texts: dict[str, str]) -> dict[str, int] | None:
+def _parse_dtl_scores(
+    report_texts: dict[str, str], *, source: str | None = None
+) -> dict[str, int] | None:
+    if source is None:
+        source = _select_report_source(report_texts)
+    if source is None:
+        return None
+    text = report_texts.get(source, "")
     total = {"cor": 0, "sub": 0, "del": 0, "ins": 0, "num_sentences": 0, "sentence_errors": 0}
-    for text in report_texts.values():
-        for match in _SCORES_RE.finditer(text):
-            row = {name: int(match.group(name)) for name in ("cor", "sub", "del", "ins")}
-            for name, value in row.items():
-                total[name] += value
-            total["num_sentences"] += 1
-            if row["sub"] or row["del"] or row["ins"]:
-                total["sentence_errors"] += 1
+    for match in _SCORES_RE.finditer(text):
+        row = {name: int(match.group(name)) for name in ("cor", "sub", "del", "ins")}
+        for name, value in row.items():
+            total[name] += value
+        total["num_sentences"] += 1
+        if row["sub"] or row["del"] or row["ins"]:
+            total["sentence_errors"] += 1
     if total["num_sentences"] == 0:
         return None
     return total
 
 
-def _parse_percent_total_error(report_texts: dict[str, str]) -> float | None:
-    for text in report_texts.values():
-        match = _PERCENT_TOTAL_ERROR_RE.search(text)
-        if match:
-            return float(match.group("percent"))
+def _parse_percent_total_error(
+    report_texts: dict[str, str], *, source: str | None = None
+) -> float | None:
+    if source is None:
+        source = _select_report_source(report_texts)
+    if source is None:
+        return None
+    match = _PERCENT_TOTAL_ERROR_RE.search(report_texts.get(source, ""))
+    if match:
+        return float(match.group("percent"))
     return None
 
 

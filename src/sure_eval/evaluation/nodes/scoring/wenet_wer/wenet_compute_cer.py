@@ -258,6 +258,55 @@ class Calculator:
         return result
 
 
+
+
+def validate_legacy_key_alignment(ref_file: str, hyp_file: str, *, tochar: bool) -> None:
+    """Reject legacy inputs whose full IDs cannot be represented by the old key parser."""
+
+    seen: dict[str, str] = {}
+
+    def full_key_text(line: str) -> tuple[str, str]:
+        raw = line.rstrip("\r\n")
+        if "\t" in raw:
+            key, text = raw.split("\t", 1)
+            return key.strip(), text
+        parts = raw.split(maxsplit=1)
+        if not parts:
+            return "", ""
+        return parts[0].strip(), parts[1] if len(parts) > 1 else ""
+
+    for path in (ref_file, hyp_file):
+        with open(path, "r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                full_key, full_text = full_key_text(line)
+                if not full_key:
+                    continue
+                if tochar:
+                    array = characterize(line)
+                else:
+                    array = line.rstrip("\r\n").split()
+                if not array:
+                    continue
+                old_id = array[0]
+                expected_body = characterize(full_text) if tochar else full_text.split()
+                if old_id != full_key or array[1:] != expected_body:
+                    raise ValueError(
+                        "ASR_KEY_ALIGNMENT_UNSAFE: legacy WeNet parser cannot represent "
+                        f"key {full_key!r} (parsed id {old_id!r}) at {path}:{line_number}; "
+                        "use the key-safe v2 scoring route"
+                    )
+                previous = seen.get(old_id)
+                if previous is not None and previous != full_key:
+                    raise ValueError(
+                        "ASR_KEY_ALIGNMENT_UNSAFE: legacy WeNet parser collapses distinct "
+                        f"keys {previous!r} and {full_key!r} to {old_id!r} at {path}:{line_number}; "
+                        "use the key-safe v2 scoring route"
+                    )
+                seen[old_id] = full_key
+
+
 def compute_wer(
     ref_file: str,
     hyp_file: str,
@@ -339,7 +388,9 @@ def compute_wer(
             )
         return overall
 
-    # Legacy v1 behavior: keep the historical parsing and tokenization exactly.
+    # Legacy v1 behavior: keep the historical parsing and tokenization exactly,
+    # but refuse inputs whose legacy key parser would silently misalign rows.
+    validate_legacy_key_alignment(ref_file, hyp_file, tochar=tochar)
     rec_set: Dict[str, List[str]] = {}
     hyp_texts: Dict[str, str] = {}
     with open(hyp_file, "r", encoding="utf-8") as fh:

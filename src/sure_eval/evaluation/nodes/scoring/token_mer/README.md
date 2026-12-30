@@ -68,3 +68,10 @@ pip install -e ".[canonical]"
   expanding every case.
 - The node assumes canonical normalized input and should not be used directly
   on raw ASR text.
+
+## Statistics
+
+SER follows the shared token scorer: `sentence_errors / num_sentences`, where a
+sentence errors when `sub + del + ins > 0` after tokenization and spacing
+repair. Sample rows use the public metric name (`cer`/`wer`/`mer`) and the same
+integer counts as the aggregate report.

@@ -281,6 +281,25 @@ def run_metric_pipeline(
     table.add_row("task", summary["task"])
     table.add_row("metric", summary["metric"])
     table.add_row("score", _format_score(summary["score"]))
+    if summary["task"] == "ASR":
+        derived = summary.get("derived_metrics") if isinstance(summary.get("derived_metrics"), dict) else {}
+        ser = derived.get("ser") if isinstance(derived.get("ser"), dict) else None
+        if ser is not None:
+            score_value = ser.get("score")
+            table.add_row("SER", f"{float(score_value) * 100:.2f}%" if isinstance(score_value, (int, float)) else "N/A")
+            table.add_row(
+                "sentence_errors / num_sentences",
+                f"{ser.get('sentence_errors')} / {ser.get('num_sentences')}",
+            )
+        else:
+            table.add_row("SER", "N/A")
+        table.add_row("sample_scores_status", str(summary.get("sample_scores_status", "N/A")))
+        if summary.get("sample_scores_count") is not None:
+            table.add_row("sample_scores_count", str(summary["sample_scores_count"]))
+        if summary.get("sample_scores_path"):
+            table.add_row("sample_scores", str(summary["sample_scores_path"]))
+        if summary.get("asr_manifest_path"):
+            table.add_row("asr_manifest", str(summary["asr_manifest_path"]))
     if summary["task"] == "FULL_DUPLEX":
         for field in ("sample_count", "score_is_measured", "measurement_protocol_status"):
             table.add_row(field, str(summary[field]))

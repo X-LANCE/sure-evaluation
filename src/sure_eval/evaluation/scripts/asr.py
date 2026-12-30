@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import shutil
 import tempfile
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 from sure_eval.evaluation.scripts.contracts import (
@@ -113,21 +116,86 @@ def run(
         if status != "written":
             sample_file.unlink(missing_ok=True)
         write_route_run_outputs(report=report, description=description, output_dir=staging_path)
-        for name in ("report.json", "pipeline_description.json"):
-            (staging_path / name).replace(output_path / name)
         if status == "written":
-            sample_file.replace(output_path / "sample_scores.jsonl")
-        _write_manifest(output_path, report, status, sample_file_exists=status == "written")
+            _validate_staged_sample_scores(staging_path, report, route_nodes)
+        manifest = _build_manifest(
+            staging_path,
+            report,
+            status,
+            sample_file_exists=status == "written",
+        )
+        with _publish_lock(output_path):
+            _publish_with_rollback(staging_path, output_path, manifest)
     return report
 
 
-def _write_manifest(output_path: Path, report, status: str, *, sample_file_exists: bool) -> None:
+def _validate_staged_sample_scores(staging_path: Path, report, route_nodes: tuple[str, ...]) -> None:
+    sample_path = staging_path / "sample_scores.jsonl"
+    rows = []
+    for line_number, line in enumerate(sample_path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            raise ValueError(f"sample_scores.jsonl has blank line at {line_number}")
+        row = json.loads(line)
+        if not isinstance(row, dict):
+            raise ValueError(f"sample_scores.jsonl line {line_number} is not an object")
+        rows.append(row)
+    expected_count = report.details.get("sample_scores_count")
+    if expected_count is not None and int(expected_count) != len(rows):
+        raise ValueError(
+            f"sample_scores.jsonl count mismatch: expected {expected_count}, got {len(rows)}"
+        )
+    if "scoring/streaming_rtf" in route_nodes:
+        return
+    totals = {"all": 0, "cor": 0, "sub": 0, "del": 0, "ins": 0}
+    sentence_errors = 0
+    for row in rows:
+        details = row.get("details")
+        if not isinstance(details, dict):
+            raise ValueError("sample_scores row is missing details")
+        counts = {}
+        for name in totals:
+            value = details.get(name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"sample_scores row has invalid {name}")
+            counts[name] = value
+            totals[name] += value
+        if counts["all"] != counts["cor"] + counts["sub"] + counts["del"]:
+            raise ValueError("sample_scores row violates all=cor+sub+del")
+        errors = counts["sub"] + counts["del"] + counts["ins"]
+        sent_err = row.get("sentence_error")
+        if not isinstance(sent_err, bool) or sent_err != (errors > 0):
+            raise ValueError("sample_scores row has inconsistent sentence_error")
+        sentence_errors += 1 if sent_err else 0
+    scoring = report.details.get("scoring_result") or {}
+    if not isinstance(scoring, dict):
+        return
+    if not all(isinstance(scoring.get(name), int) for name in totals):
+        nested = scoring.get("mer_details")
+        if isinstance(nested, dict):
+            scoring = nested
+    if all(isinstance(scoring.get(name), int) for name in totals):
+        for name, value in totals.items():
+            if scoring[name] != value:
+                raise ValueError(
+                    f"sample_scores aggregate {name} mismatch: {value} != {scoring[name]}"
+                )
+    derived = (report.details.get("derived_metrics") or {}).get("ser")
+    if isinstance(derived, dict):
+        if int(derived.get("sentence_errors", -1)) != sentence_errors:
+            raise ValueError("sample_scores sentence_error count does not match SER")
+        if int(derived.get("num_sentences", -1)) != len(rows):
+            raise ValueError("sample_scores row count does not match SER num_sentences")
+
+
+def _build_manifest(
+    staging_path: Path, report, status: str, *, sample_file_exists: bool
+) -> dict:
     names = ["report.json", "pipeline_description.json"]
     if sample_file_exists:
         names.append("sample_scores.jsonl")
     files = {}
     for name in names:
-        path = output_path / name
+        path = staging_path / name
         if not path.is_file():
             raise FileNotFoundError(path)
         files[name] = {
@@ -143,10 +211,63 @@ def _write_manifest(output_path: Path, report, status: str, *, sample_file_exist
         "sample_scores_count": report.details.get("sample_scores_count"),
         "files": files,
     }
-    (output_path / "asr_outputs.json").write_text(
+    (staging_path / "asr_outputs.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
+    return manifest
+
+
+@contextmanager
+def _publish_lock(output_path: Path):
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    descriptor = os.open(output_path, os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
+
+
+def _publish_with_rollback(staging_path: Path, output_path: Path, manifest: dict) -> None:
+    managed = [
+        "report.json",
+        "pipeline_description.json",
+        "sample_scores.jsonl",
+        "asr_outputs.json",
+    ]
+    backup_dir = staging_path / ".backup"
+    backup_dir.mkdir(exist_ok=True)
+    existed: dict[str, bool] = {}
+    for name in managed:
+        target = output_path / name
+        existed[name] = target.is_file()
+        if target.is_file():
+            shutil.copy2(target, backup_dir / name)
+    try:
+        for name in ("report.json", "pipeline_description.json"):
+            (staging_path / name).replace(output_path / name)
+        if manifest.get("sample_scores_status") == "written":
+            (staging_path / "sample_scores.jsonl").replace(output_path / "sample_scores.jsonl")
+        elif (output_path / "sample_scores.jsonl").is_file():
+            (output_path / "sample_scores.jsonl").unlink()
+        (staging_path / "asr_outputs.json").replace(output_path / "asr_outputs.json")
+    except Exception:
+        for name in managed:
+            target = output_path / name
+            backup = backup_dir / name
+            if existed.get(name) and backup.is_file():
+                shutil.copy2(backup, target)
+            elif not existed.get(name) and target.is_file():
+                target.unlink(missing_ok=True)
+        raise
 
 
 def _select_route(

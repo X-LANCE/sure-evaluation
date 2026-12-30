@@ -256,3 +256,6 @@ shareable.
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+<!-- ASR_SER_SAMPLE_NOTES -->
+ASR transcript runs also write `sample_scores.jsonl` and `asr_outputs.json`; `report.json` exposes `details.derived_metrics.ser` (sentence errors over scored reference utterances). See `docs/tasks/asr.md` for SER/empty-reference/v1-v2/SCTK rules.

@@ -166,6 +166,12 @@ def _compute_wer_with_coverage(
     partial or mismatched hypothesis file can never pass as a clean run.
     """
 
+    if key_mode == "legacy":
+        from sure_eval.evaluation.nodes.scoring.wenet_wer.wenet_compute_cer import (
+            validate_legacy_key_alignment,
+        )
+
+        validate_legacy_key_alignment(ref_file, hyp_file, tochar=tochar)
     ref_keys = _read_utt_keys(ref_file, key_mode=key_mode)
     hyp_keys = _read_utt_keys(hyp_file, key_mode=key_mode)
     hyp_key_set = set(hyp_keys)

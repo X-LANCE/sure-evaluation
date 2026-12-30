@@ -68,3 +68,13 @@ and covered by regression tests.
 - Reference utterances missing from the hypothesis are scored as empty
   hypotheses instead of being silently skipped.
 - Fully empty/malformed coverage raises instead of reporting a perfect score.
+
+## Key parsing versions and SER
+
+`v1` preserves the historical WeNet parsing and scoring. Before scoring, legacy
+v1 validates that every full key is representable and that no distinct keys
+collapse to one parsed id; unsafe inputs fail with `ASR_KEY_ALIGNMENT_UNSAFE`
+instead of silently misaligning rows. `v2` uses tab-separated key-text
+separation before tokenization and is selected only by an explicit v2 route.
+Both versions derive SER from the same per-utterance edit counts as the primary
+score.

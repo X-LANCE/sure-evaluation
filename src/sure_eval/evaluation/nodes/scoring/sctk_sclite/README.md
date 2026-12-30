@@ -66,3 +66,13 @@ Binary resolution order:
 - This implementation currently supports key-text to TRN scoring.
 - STM/CTM timed scoring is intentionally left for a later extension.
 - Normalization must happen upstream.
+
+## SER source rule
+
+SCTK is an explicit low-level scorer and does not create `sample_scores.jsonl`.
+SER is emitted only when exactly one report source supplies per-sentence
+records whose utterance IDs map back to every `id_map` entry with no missing or
+duplicate ids and whose counts agree with the aggregate report. Multiple
+sources are never summed; stdout/stderr duplication cannot inflate sentence
+counts. When identity or coverage is unavailable the result marks
+`ser_unavailable_reason` instead of inventing a value.
