@@ -276,3 +276,21 @@ The parser normalizes only that outer pair and verifies unique IDs and full
 `id_map` coverage from a single sentence source; if `.dtl` lacks IDs, a
 verifiable `.prf` source may still provide SER when its counts agree with the
 primary aggregate.
+
+## Legacy Key Failure And Recovery Details
+
+A nonempty legacy v1 input key that cannot produce a parsed scorer id (for
+example `!` followed by an empty body in CER) is rejected with
+`ASR_KEY_ALIGNMENT_UNSAFE`; it is not silently skipped. The explicit key-safe
+route `asr.zh.cer.wetext_norm_zh_itn_v1.wenet_cer_v2` preserves such keys and
+reports a zero-token row with `score: null` and `sentence_error: false`; the
+default route remains v1.
+
+Before staging publishes a transcript result it independently verifies that
+sample rows, `scoring_result.num_sentences`, `scoring_result.num_ref_utts` (or
+`mer_details` for code-switch), and `derived_metrics.ser` agree. Recovery treats
+an already-completed transaction manifest with matching digests as committed;
+otherwise it marks the root manifest `in_progress` before restoring backups so
+a second interruption cannot expose a mixed completed result. Interaction
+between the immutable transaction snapshot and the flat latest view is
+described above.

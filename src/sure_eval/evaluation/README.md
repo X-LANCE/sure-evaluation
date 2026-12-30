@@ -227,10 +227,18 @@ for semantic `tse_wer`/`tse_cer`:
 pipeline-id validation, and standard output files remain centralized in the
 script layer.
 
-The command writes:
+The command writes the flat latest view:
 
 - `/tmp/sure_eval/asr_eval/report.json`;
-- `/tmp/sure_eval/asr_eval/pipeline_description.json`.
+- `/tmp/sure_eval/asr_eval/pipeline_description.json`;
+- `/tmp/sure_eval/asr_eval/sample_scores.jsonl`;
+- `/tmp/sure_eval/asr_eval/asr_outputs.json`.
+
+Each run also keeps an immutable transaction snapshot under
+`/tmp/sure_eval/asr_eval/.asr_transactions/<transaction_id>/`. The `--json`
+summary uses the snapshot paths (`report_path`, `sample_scores_path`,
+`asr_manifest_path`, `asr_publish`) so a later run cannot change an earlier
+summary. Flat files are the latest compatibility view.
 
 With `--json`, stdout remains machine-readable for agents:
 

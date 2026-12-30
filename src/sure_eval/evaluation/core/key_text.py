@@ -70,8 +70,7 @@ def validate_public_key_text_file(path: str) -> None:
                 continue
             if "\t" not in raw:
                 raise ValueError(
-                    "ASR_KEY_FORMAT_UNSUPPORTED: expected <key><TAB><text> "
-                    f"at {path}:{line_number}"
+                    f"ASR_KEY_FORMAT_UNSUPPORTED: expected <key><TAB><text> at {path}:{line_number}"
                 )
             key, _text = raw.split("\t", 1)
             if not key.strip():

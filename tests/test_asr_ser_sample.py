@@ -193,3 +193,55 @@ def test_no_tab_prediction_is_rejected_with_path_and_line(tmp_path: Path) -> Non
     with pytest.raises(ValueError) as excinfo:
         _run(tmp_path, pipeline_id, ref.read_text(), hyp.read_text())
     assert "hyp.txt:2" in str(excinfo.value)
+
+
+def test_legacy_v1_rejects_nonempty_key_without_parsed_id(tmp_path: Path) -> None:
+    import pytest
+
+    from sure_eval.evaluation.nodes.scoring.wenet_wer.wenet_compute_cer import compute_wer
+
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("a\t你好\n!\t\n", encoding="utf-8")
+    hyp.write_text("a\t你们\n!\t\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="ASR_KEY_ALIGNMENT_UNSAFE"):
+        compute_wer(str(ref), str(hyp), tochar=True)
+
+
+def test_v2_key_with_empty_body_counts_as_sentence(tmp_path: Path) -> None:
+    from sure_eval.evaluation.core.edit_statistics import AsrStatisticsAccumulator
+    from sure_eval.evaluation.nodes.scoring.wenet_wer.wenet_compute_cer import compute_wer
+
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("a\t你好\n!\t\n", encoding="utf-8")
+    hyp.write_text("a\t你们\n!\t\n", encoding="utf-8")
+    acc = AsrStatisticsAccumulator()
+    result = compute_wer(str(ref), str(hyp), tochar=True, key_mode="v2", statistics=acc)
+    assert result["all"] == 2
+    assert acc.num_sentences == 2
+    assert acc.sentence_errors == 1
+    assert acc.result_fields()["ser"] == 0.5
+
+
+def test_recovery_does_not_rollback_completed_transaction(tmp_path: Path) -> None:
+    from sure_eval.evaluation.scripts.asr import _recover_pending_transactions, run
+
+    pipeline_id = "asr.en.wer.whisper_norm_english_v1.wenet_wer_v1"
+    out = tmp_path / "out"
+    ref = tmp_path / "ref.txt"
+    hyp = tmp_path / "hyp.txt"
+    ref.write_text("a\thello\n", encoding="utf-8")
+    hyp.write_text("a\thello\n", encoding="utf-8")
+    run(ref_file=str(ref), hyp_file=str(hyp), output_dir=str(out), pipeline_id=pipeline_id)
+    manifest = json.loads((out / "asr_outputs.json").read_text(encoding="utf-8"))
+    tx = manifest["transaction_id"]
+    tx_dir = out / ".asr_transactions" / tx
+    data = json.loads((tx_dir / "transaction.json").read_text(encoding="utf-8"))
+    data["state"] = "prepared"
+    (tx_dir / "transaction.json").write_text(json.dumps(data), encoding="utf-8")
+    old = {name: (out / name).read_bytes() for name in ("report.json", "sample_scores.jsonl")}
+    _recover_pending_transactions(out)
+    for name, content in old.items():
+        assert (out / name).read_bytes() == content
+    assert json.loads((tx_dir / "transaction.json").read_text(encoding="utf-8"))["state"] == "completed"

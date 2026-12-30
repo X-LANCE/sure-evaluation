@@ -286,7 +286,11 @@ def validate_legacy_key_alignment(ref_file: str, hyp_file: str, *, tochar: bool)
                 else:
                     array = line.rstrip("\r\n").split()
                 if not array:
-                    continue
+                    raise ValueError(
+                        "ASR_KEY_ALIGNMENT_UNSAFE: legacy WeNet parser cannot derive an ID "
+                        f"for nonempty key {full_key!r} at {path}:{line_number}; "
+                        "use the key-safe v2 scoring route"
+                    )
                 old_id = array[0]
                 expected_body = characterize(full_text) if tochar else full_text.split()
                 if old_id != full_key or array[1:] != expected_body:

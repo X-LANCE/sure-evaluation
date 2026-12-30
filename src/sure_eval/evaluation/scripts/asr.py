@@ -199,12 +199,15 @@ def _validate_staged_sample_scores(
         if not isinstance(sent_err, bool) or sent_err != (errors > 0):
             raise ValueError("sample_scores row has inconsistent sentence_error")
         sentence_errors += 1 if sent_err else 0
-    scoring = report.details.get("scoring_result") or {}
+    top_scoring = report.details.get("scoring_result") or {}
+    scoring = top_scoring
     if not isinstance(scoring, dict):
         return
+    count_source = scoring
     if not all(isinstance(scoring.get(name), int) for name in totals):
         nested = scoring.get("mer_details")
         if isinstance(nested, dict):
+            count_source = nested
             scoring = nested
     if all(isinstance(scoring.get(name), int) for name in totals):
         for name, value in totals.items():
@@ -218,6 +221,22 @@ def _validate_staged_sample_scores(
             raise ValueError("sample_scores sentence_error count does not match SER")
         if int(derived.get("num_sentences", -1)) != len(rows):
             raise ValueError("sample_scores row count does not match SER num_sentences")
+    num_sentences = top_scoring.get("num_sentences")
+    if num_sentences is None and isinstance(scoring, dict):
+        num_sentences = scoring.get("num_sentences")
+    if num_sentences is not None and int(num_sentences) != len(rows):
+        raise ValueError(
+            f"sample_scores row count {len(rows)} != scoring_result.num_sentences {num_sentences} "
+            f"for pipeline {report.pipeline_id}"
+        )
+    num_ref_utts = scoring.get("num_ref_utts")
+    if num_ref_utts is None and isinstance(top_scoring, dict):
+        num_ref_utts = top_scoring.get("num_ref_utts")
+    if num_ref_utts is not None and int(num_ref_utts) != len(rows):
+        raise ValueError(
+            f"sample_scores row count {len(rows)} != scoring_result.num_ref_utts {num_ref_utts} "
+            f"for pipeline {report.pipeline_id}"
+        )
 
 
 def _build_manifest(
@@ -361,6 +380,54 @@ def _publish_with_rollback(
     shutil.rmtree(backup_dir, ignore_errors=True)
 
 
+def _manifest_files_match(output_path: Path, files: object) -> bool:
+    if not isinstance(files, dict):
+        return False
+    for name, expected in files.items():
+        if not isinstance(expected, dict):
+            return False
+        path = output_path / name
+        if not path.is_file():
+            return False
+        if path.stat().st_size != expected.get("size_bytes"):
+            return False
+        if hashlib.sha256(path.read_bytes()).hexdigest() != expected.get("sha256"):
+            return False
+    return True
+
+
+def _root_manifest_committed(output_path: Path, data: dict) -> bool:
+    manifest_path = output_path / "asr_outputs.json"
+    if not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if manifest.get("transaction_id") != data.get("transaction_id"):
+        return False
+    if manifest.get("status") not in (None, "completed"):
+        return False
+    expected = data.get("files") if isinstance(data.get("files"), dict) else manifest.get("files")
+    return _manifest_files_match(output_path, expected)
+
+
+def _mark_in_progress(output_path: Path, transaction_id: str) -> None:
+    _write_text_atomic(
+        output_path / "asr_outputs.json",
+        json.dumps(
+            {
+                "schema": "sure.asr.outputs.v1",
+                "status": "in_progress",
+                "transaction_id": transaction_id,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+    )
+
+
 def _recover_pending_transactions(output_path: Path) -> None:
     root = output_path / ".asr_transactions"
     if not root.is_dir():
@@ -375,6 +442,19 @@ def _recover_pending_transactions(output_path: Path) -> None:
             continue
         if data.get("state") != "prepared":
             continue
+        transaction_id = str(data.get("transaction_id") or transaction_dir.name)
+        if _root_manifest_committed(output_path, data):
+            _write_text_atomic(
+                transaction_path,
+                json.dumps({**data, "state": "completed"}, ensure_ascii=False, indent=2)
+                + "\n",
+            )
+            shutil.rmtree(transaction_dir / ".backup", ignore_errors=True)
+            continue
+        # The pending transaction is not a verified commit. Invalidate any
+        # completed marker before touching files so an interruption mid-restore
+        # cannot expose a mixed result as completed.
+        _mark_in_progress(output_path, transaction_id)
         existed = data.get("existed") if isinstance(data.get("existed"), dict) else {}
         backup_dir = transaction_dir / ".backup"
         for name in (
@@ -390,7 +470,6 @@ def _recover_pending_transactions(output_path: Path) -> None:
             elif not existed.get(name) and target.is_file():
                 target.unlink(missing_ok=True)
         shutil.rmtree(transaction_dir, ignore_errors=True)
-
 
 def _select_route(
     *, language: str | None = None, metric: str | None = None, pipeline_id: str | None = None

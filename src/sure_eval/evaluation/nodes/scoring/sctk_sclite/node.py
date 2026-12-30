@@ -374,9 +374,7 @@ def _parse_sclite_result(
         "aggregation": "sctk_sclite_dtl_scores",
         "sctk_report_source": source,
     }
-    sentence_source, sentences = _select_sentence_source(
-        report_texts, counts=counts, id_map=id_map
-    )
+    sentence_source, sentences = _select_sentence_source(report_texts, counts=counts, id_map=id_map)
     if sentence_source is not None and sentences is not None:
         result["sctk_sentence_source"] = sentence_source
         num_sentences = len(sentences)
